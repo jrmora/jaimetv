@@ -257,7 +257,7 @@ def create_app(db_path=None):
         if foreign not in {"0", "1"}:
             abort(400, description="El catálogo debe indicarse con foreign=0 o foreign=1.")
         sort = request.args.get("sort", "desc")
-        sort_by = request.args.get("sort_by", "rating")
+        sort_by = request.args.get("sort_by", "votes")
         if "ordering" in request.args:
             sort_by, separator, sort = request.args["ordering"].rpartition(":")
             if not separator or sort not in {"asc", "desc"}:
@@ -279,7 +279,7 @@ def create_app(db_path=None):
         eras = list(dict.fromkeys(request.args.getlist("era")))
         if any(value not in MOVIE_ERAS for value in eras) or (eras and kind not in {None, "movies"}):
             abort(400, description="Época de películas inválida.")
-        watched = request.args.get("watched", "unseen" if kind in KINDS else "all")
+        watched = request.args.get("watched", "all")
         banned = request.args.get("banned", "hide")
         if banned not in {"hide", "only"}:
             abort(400, description="Filtro de títulos bloqueados inválido.")

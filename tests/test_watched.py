@@ -102,16 +102,18 @@ class WatchedMoviesTests(unittest.TestCase):
         self.assertFalse(reopened.detail("movies", "10")["watched"])
         self.assertEqual(reopened.query("movies", watched="seen")["total"], 0)
 
-    def test_web_defaults_to_unseen_movies_but_all_is_still_available(self):
+    def test_web_defaults_to_all_movies_including_watched(self):
         self.mark()
         for path in ("/movies", "/kids/movies", "/movies?foreign=1"):
             html = self.client.get(path).get_data(as_text=True)
-            self.assertIn('id="watched-unseen" value="unseen" checked', html)
+            self.assertIn('id="watched-all" value="all" checked', html)
         payload = self.client.get("/api/catalog/movies?view=cards").json
-        self.assertEqual(payload["total"], 3)
-        self.assertNotIn("10", [item["id"] for item in payload["items"]])
+        self.assertEqual(payload["total"], 4)
+        self.assertIn("10", [item["id"] for item in payload["items"]])
         payload = self.client.get("/api/catalog/movies?view=cards&watched=all").json
         self.assertEqual(payload["total"], 4)
+        html = self.client.get("/movies?watched=unseen").get_data(as_text=True)
+        self.assertIn('id="watched-unseen" value="unseen" checked', html)
         html = self.client.get("/movies?watched=all").get_data(as_text=True)
         self.assertIn('id="watched-all" value="all" checked', html)
         self.assertEqual(self.client.get("/series").status_code, 200)

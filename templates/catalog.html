@@ -56,7 +56,7 @@
     <legend class="fs-6">Muéstrame</legend>
     {% for value, label in [('all', 'Todo'), ('unseen', 'Series que no he visto' if kind == 'series' else 'Películas que no he visto'), ('seen', 'Volver a ver')] %}
     <div class="form-check">
-      <input class="form-check-input" type="radio" name="watched" id="watched-{{ value }}" value="{{ value }}" {% if filters.get('watched', 'unseen') == value %}checked{% endif %}>
+      <input class="form-check-input" type="radio" name="watched" id="watched-{{ value }}" value="{{ value }}" {% if filters.get('watched', 'all') == value %}checked{% endif %}>
       <label class="form-check-label" for="watched-{{ value }}">{{ label }}</label>
     </div>
     {% endfor %}

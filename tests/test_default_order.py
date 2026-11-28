@@ -8,6 +8,28 @@ from catalog import fingerprint
 
 
 class DefaultOrderTests(unittest.TestCase):
+    def test_votes_are_the_default_order(self):
+        with tempfile.TemporaryDirectory() as directory:
+            app = create_app(Path(directory) / "test.db")
+            data = snapshot()
+            data["movies"] = [
+                {"stream_id": 1, "name": "Highly rated", "rating": 10},
+                {"stream_id": 2, "name": "Most votes", "rating": 5},
+            ]
+            store = app.config["CATALOG_STORE"]
+            store.replace(data)
+            for record_id, rating, votes in (("1", 10, 1), ("2", 0, 1000)):
+                raw = store.detail("movies", record_id)["data"]
+                store.save_tmdb("movies", record_id, "CA", fingerprint(raw), {
+                    "status": "matched", "rating": rating, "votes": votes,
+                })
+
+            client = app.test_client()
+            payload = client.get("/api/catalog/movies").json
+            self.assertEqual([item["name"] for item in payload["items"]], ["Most votes", "Highly rated"])
+            html = client.get("/movies").get_data(as_text=True)
+            self.assertIn('id="ordering" value="votes:desc"', html)
+
     def test_only_valid_current_tmdb_scores_are_used(self):
         with tempfile.TemporaryDirectory() as directory:
             app = create_app(Path(directory) / "test.db")
@@ -65,9 +87,10 @@ class DefaultOrderTests(unittest.TestCase):
             expected = ["Highest", "Recent", "Older", "No year", "No rating"]
             for kind in ("movies", "series"):
                 for query in ("", "?view=cards"):
-                    payload = client.get(f"/api/catalog/{kind}{query}").json
+                    suffix = query.replace("?", "&")
+                    payload = client.get(f"/api/catalog/{kind}?ordering=rating:desc{suffix}").json
                     self.assertEqual([item["name"] for item in payload["items"]], expected)
-                html = client.get(f"/{kind}").get_data(as_text=True)
+                html = client.get(f"/{kind}?ordering=rating:desc").get_data(as_text=True)
                 self.assertIn('value="rating" selected', html)
                 self.assertIn('value="desc" selected', html)
             payload = client.get("/api/catalog/movies?sort_by=name&sort=asc").json

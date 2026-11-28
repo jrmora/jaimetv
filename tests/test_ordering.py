@@ -32,6 +32,20 @@ class OrderingTests(unittest.TestCase):
         for value in ("name", "name:invalid", "invalid:asc", ":desc"):
             self.assertEqual(self.client.get("/movies", query_string={"ordering": value}).status_code, 400)
 
+    def test_votes_order_is_default(self):
+        explicit = self.client.get("/api/catalog/movies?ordering=votes:desc")
+        default = self.client.get("/api/catalog/movies")
+        self.assertEqual(default.status_code, 200)
+        self.assertEqual(default.json["items"], explicit.json["items"])
+
+        for path in ("/movies", "/series", "/kids/movies", "/kids/series"):
+            with self.subTest(path=path):
+                page = self.client.get(path)
+                self.assertEqual(page.status_code, 200)
+                html = page.get_data(as_text=True)
+                self.assertIn('id="ordering" value="votes:desc"', html)
+                self.assertIn('data-ordering="votes:desc" aria-pressed="true"', html)
+
     def test_votes_option_only_offers_most_voted_first(self):
         for path in ("/movies", "/series", "/kids/movies", "/kids/series"):
             with self.subTest(path=path):
