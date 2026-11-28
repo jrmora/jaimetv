@@ -3,7 +3,6 @@ import json
 import logging
 import os
 import re
-import resource
 import secrets
 import shutil
 import sqlite3
@@ -469,13 +468,16 @@ def create_app(db_path=None):
                 lines.append("Actualización: no configurada")
             output = "\n".join(lines)
         elif command == "resources":
-            peak_rss = resource.getrusage(resource.RUSAGE_SELF).ru_maxrss
-            peak_mb = peak_rss / (1024 * 1024 if sys.platform == "darwin" else 1024)
             free_gb = shutil.disk_usage(store.path.parent).free / (1024 ** 3)
-            output = (
-                f"Memoria máxima del proceso: {peak_mb:.1f} MB (desde que inició)\n"
-                f"Espacio libre en disco: {free_gb:.2f} GB"
-            )
+            try:
+                import resource  # Only available on POSIX; Windows must still start the app.
+            except ImportError:
+                memory = "Memoria máxima del proceso: no disponible en este sistema"
+            else:
+                peak_rss = resource.getrusage(resource.RUSAGE_SELF).ru_maxrss
+                peak_mb = peak_rss / (1024 * 1024 if sys.platform == "darwin" else 1024)
+                memory = f"Memoria máxima del proceso: {peak_mb:.1f} MB (desde que inició)"
+            output = f"{memory}\nEspacio libre en disco: {free_gb:.2f} GB"
         elif command == "requests":
             events = list(diagnostic_events)[-20:]
             output = "\n".join(

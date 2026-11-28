@@ -53,6 +53,16 @@ class AdministrationTests(unittest.TestCase):
     def test_diagnostic_console_requires_csrf(self):
         self.assertEqual(self.client.post("/api/admin/console", data={"command": "status"}).status_code, 400)
 
+    def test_resources_command_works_without_posix_resource_module(self):
+        self.client.get("/admin")
+        with self.client.session_transaction() as session:
+            csrf = session["sync_csrf"]
+        with patch.dict("sys.modules", {"resource": None}):
+            response = self.client.post("/api/admin/console", data={"command": "resources", "csrf": csrf})
+        self.assertEqual(response.status_code, 200)
+        self.assertIn("no disponible en este sistema", response.get_json()["output"])
+        self.assertIn("Espacio libre en disco", response.get_json()["output"])
+
     def test_catalog_backup_download_is_a_consistent_sqlite_snapshot(self):
         store = self.app.config["CATALOG_STORE"]
         store.replace(snapshot())
