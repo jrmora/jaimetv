@@ -2,6 +2,7 @@ import argparse
 import json
 import logging
 import os
+import platform
 import re
 import secrets
 import shutil
@@ -32,6 +33,32 @@ from kids_categories import DEFAULT_KIDS_CATEGORIES, KIDS_CATEGORIES
 
 LABELS = {"movies": "Películas", "series": "Series"}
 DEFAULT_DB = Path(__file__).resolve().parent / "catalog.db"
+
+
+def system_report(proc=Path("/proc")):
+    """Server facts for the diagnostic console, read from /proc instead of running shell commands."""
+    lines = [f"Python: {platform.python_version()} ({platform.machine()})", f"Núcleos: {os.cpu_count() or 'desconocido'}"]
+    try:
+        meminfo = {}
+        for line in (proc / "meminfo").read_text().splitlines():
+            key, _, value = line.partition(":")
+            if value.strip().endswith("kB"):
+                meminfo[key] = int(value.split()[0]) / 1024
+        process = (proc / "self/status").read_text()
+        rss = int(re.search(r"^VmRSS:\s+(\d+) kB", process, re.M)[1]) / 1024
+    except (OSError, ValueError, TypeError):
+        lines.append("Memoria del sistema: no disponible en este sistema")
+    else:
+        lines.append(f"Memoria: total {meminfo.get('MemTotal', 0):.0f} MiB, disponible {meminfo.get('MemAvailable', 0):.0f} MiB")
+        lines.append(f"Swap: total {meminfo.get('SwapTotal', 0):.0f} MiB, libre {meminfo.get('SwapFree', 0):.0f} MiB")
+        lines.append(f"Memoria actual de la aplicación: {rss:.0f} MiB")
+    try:
+        flags = next(line for line in (proc / "cpuinfo").read_text().splitlines() if line.startswith("flags"))
+    except (OSError, StopIteration):
+        lines.append("AVX2: no disponible en este sistema")
+    else:
+        lines.append(f"AVX2: {'sí' if 'avx2' in flags.split(':', 1)[1].split() else 'no'}")
+    return lines
 
 
 def create_app(db_path=None):
@@ -443,7 +470,7 @@ def create_app(db_path=None):
         if len(command) > 40:
             abort(400, description="Comando no permitido.")
         if command == "help":
-            output = "Comandos disponibles: help, status, resources, requests"
+            output = "Comandos disponibles: help, status, resources, system, requests"
         elif command == "status":
             lines = ["Aplicación: disponible"]
             try:
@@ -478,6 +505,8 @@ def create_app(db_path=None):
                 peak_mb = peak_rss / (1024 * 1024 if sys.platform == "darwin" else 1024)
                 memory = f"Memoria máxima del proceso: {peak_mb:.1f} MB (desde que inició)"
             output = f"{memory}\nEspacio libre en disco: {free_gb:.2f} GB"
+        elif command == "system":
+            output = "\n".join(system_report())
         elif command == "requests":
             events = list(diagnostic_events)[-20:]
             output = "\n".join(

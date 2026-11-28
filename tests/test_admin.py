@@ -8,7 +8,7 @@ from urllib.parse import parse_qs, urlsplit
 from pathlib import Path
 from unittest.mock import patch
 
-from app import create_app
+from app import create_app, system_report
 from catalog import CatalogStore, fingerprint
 from test_app import snapshot
 from updater import write_state
@@ -42,7 +42,7 @@ class AdministrationTests(unittest.TestCase):
         self.assertIn(b'id="diagnostic-console"', page.data)
         with self.client.session_transaction() as session:
             csrf = session["sync_csrf"]
-        for command in ("help", "status", "resources", "requests"):
+        for command in ("help", "status", "resources", "system", "requests"):
             response = self.client.post("/api/admin/console", data={"command": command, "csrf": csrf})
             self.assertEqual(response.status_code, 200, command)
             self.assertEqual(response.get_json()["command"], command)
@@ -62,6 +62,25 @@ class AdministrationTests(unittest.TestCase):
         self.assertEqual(response.status_code, 200)
         self.assertIn("no disponible en este sistema", response.get_json()["output"])
         self.assertIn("Espacio libre en disco", response.get_json()["output"])
+
+    def test_system_report_reads_linux_proc_files(self):
+        proc = Path(self.temp.name) / "proc"
+        (proc / "self").mkdir(parents=True)
+        (proc / "meminfo").write_text(
+            "MemTotal:         980000 kB\nMemFree:          100000 kB\nMemAvailable:     512000 kB\n"
+            "HugePages_Total:       0\nSwapTotal:       2097148 kB\nSwapFree:        2000000 kB\n"
+        )
+        (proc / "self/status").write_text("Name:\tgunicorn\nVmPeak:\t  300000 kB\nVmRSS:\t  128000 kB\n")
+        (proc / "cpuinfo").write_text("processor\t: 0\nflags\t\t: fpu sse4_2 avx avx2 fma\n")
+        report = "\n".join(system_report(proc))
+        for expected in ("total 957 MiB, disponible 500 MiB", "Swap: total 2048 MiB, libre 1953 MiB",
+                         "Memoria actual de la aplicación: 125 MiB", "AVX2: sí", "Python: "):
+            self.assertIn(expected, report)
+        (proc / "cpuinfo").write_text("flags\t\t: fpu sse4_2 avx\n")
+        self.assertIn("AVX2: no", "\n".join(system_report(proc)))
+        missing = "\n".join(system_report(Path(self.temp.name) / "missing"))
+        self.assertIn("Memoria del sistema: no disponible", missing)
+        self.assertIn("AVX2: no disponible", missing)
 
     def test_catalog_backup_download_is_a_consistent_sqlite_snapshot(self):
         store = self.app.config["CATALOG_STORE"]
