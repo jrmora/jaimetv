@@ -50,7 +50,8 @@ class WatchedMoviesTests(unittest.TestCase):
             self.assertTrue(reopened.detail("series", record_id)["watched"])
         self.assertFalse(reopened.detail("movies", "10")["watched"])
         self.assertEqual(reopened.query("series", watched="unseen")["total"], 0)
-        for endpoint in ("/api/catalog/series?view=cards&children=all", "/api/catalog/series?view=cards&children=only"):
+        for endpoint in ("/api/catalog/series?view=cards&children=all&watched=unseen",
+                         "/api/catalog/series?view=cards&children=only&watched=unseen"):
             self.assertEqual(self.client.get(endpoint).json["total"], 0)
             found = self.client.get(endpoint + "&q=batman").json
             self.assertEqual(found["total"], 1)

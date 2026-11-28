@@ -21,7 +21,7 @@ class PerformanceTests(unittest.TestCase):
 
     def test_request_timings_and_logs_exclude_search_values(self):
         with self.assertLogs(self.app.logger, level="INFO") as captured:
-            response = self.client.get("/api/catalog/movies?view=cards&q=private-search-text")
+            response = self.client.get("/api/catalog/movies?view=cards&ordering=rating:desc&q=private-search-text")
         self.assertEqual(response.status_code, 200)
         timings = response.headers["Server-Timing"]
         for phase in ("refresh_index", "prepare_versions", "genre_facets", "rating_mean", "count", "select_rows", "commit", "sqlite", "total"):
@@ -43,7 +43,7 @@ class PerformanceTests(unittest.TestCase):
         self.assertIsNone(PERFORMANCE_TIMINGS.get())
 
     def test_sum_of_query_phases_does_not_exceed_sqlite_duration(self):
-        response = self.client.get("/api/catalog/movies?view=cards")
+        response = self.client.get("/api/catalog/movies?view=cards&ordering=rating:desc")
         timings = {name: float(value) for name, value in re.findall(r"(\w+);dur=([\d.]+)", response.headers["Server-Timing"])}
         self.assertLessEqual(sum(timings[name] for name in ("refresh_index", "prepare_versions", "genre_facets", "rating_mean", "count", "select_rows")), timings["sqlite"] + 0.4)
 

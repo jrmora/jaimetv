@@ -51,7 +51,7 @@ class DefaultOrderTests(unittest.TestCase):
                 store.save_tmdb("movies", str(i), "US" if i == 5 else "CA",
                                 "stale" if i == 6 else fingerprint(raw), payload)
             client = app.test_client()
-            payload = client.get("/api/catalog/movies?view=cards").json
+            payload = client.get("/api/catalog/movies?view=cards&ordering=rating:desc").json
             scores = {item["id"]: item["rating"] for item in payload["items"]}
             self.assertEqual(scores["0"], 7.2)
             self.assertEqual(scores["7"], 0)
