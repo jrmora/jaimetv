@@ -237,7 +237,7 @@ class StoreTests(unittest.TestCase):
                     self.assertIn(b'id="poster-error"', response.data)
         response = client.get("/catalog/series/detail?id=20")
         self.assertIn(b'src="https://example.invalid/cover.png"', response.data)
-        self.assertNotIn("http: https:", client.get("/dashboard").headers["Content-Security-Policy"])
+        self.assertIn("http: https:", client.get("/admin").headers["Content-Security-Policy"])
 
     def test_series_show_cover_and_unique_valid_backdrops(self):
         client = create_app(self.path).test_client()

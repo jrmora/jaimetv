@@ -62,6 +62,9 @@ class PickPageTests(unittest.TestCase):
         self.assertIn("/pick?q=comedias&amp;mode=search", page)
         self.assertIn("cards.js", self.client.get("/pick?q=comedias").get_data(as_text=True),
                       "broken posters need the catalog's placeholder handling")
+        # SPA navigation keeps the first page's policy, so /pick must allow the same posters as catalog pages.
+        for path in ("/pick?q=comedias", "/admin", "/movies"):
+            self.assertIn("img-src 'self' data: http: https:", self.client.get(path).headers["Content-Security-Policy"])
         self.assertNotIn(">Película<", self.page("/movies"), "catalog pages keep their cards unchanged")
 
     def test_short_names_use_the_classic_search_and_can_switch(self):

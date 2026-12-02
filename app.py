@@ -958,7 +958,9 @@ def create_app(db_path=None):
             response.headers["Cache-Control"] = "no-store"
         response.headers["X-Content-Type-Options"] = "nosniff"
         response.headers["Referrer-Policy"] = "no-referrer"
-        image_sources = " http: https:" if request.endpoint in {"detail", "listing", "kids_listing", "person_results"} else ""
+        # Same image sources on every page: SPA navigation keeps the policy of the first page loaded,
+        # so a stricter page (admin, Pick film with AI) would block posters on later catalog pages.
+        image_sources = " http: https:"
         swagger_sources = " https://cdn.jsdelivr.net" if request.endpoint == "api_docs" else ""
         response.headers["Content-Security-Policy"] = (
             "default-src 'self'; style-src 'self' https://cdn.jsdelivr.net; "
