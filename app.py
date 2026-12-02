@@ -27,7 +27,7 @@ from provider_logos import provider_icons
 from tmdb_jobs import TMDBBatch
 from semantic import SemanticEncoder, SemanticUnavailable
 from semantic_jobs import SemanticIndexer
-from recommender import PAGE_SIZE, Recommender, TitleLookup, looks_like_title
+from recommender import PAGE_SIZE, PROMPT_EXAMPLES, Recommender, TitleLookup, looks_like_title
 from platforms import ordered_platforms
 from auth import configure_auth
 from updater import read_state, write_state
@@ -653,7 +653,7 @@ def create_app(db_path=None):
                     mode_used="ai", result=result, understood=found["understood"], notes=found["notes"],
                     order=found["order"], pagination=page_links(result, "pick", {"q": prompt, "mode": mode}),
                 )
-        return render_template("pick.html", active="pick", labels=LABELS, **context)
+        return render_template("pick.html", active="pick", labels=LABELS, examples=PROMPT_EXAMPLES, **context)
 
     @app.get("/movies", defaults={"kind": "movies"})
     @app.get("/series", defaults={"kind": "series"})

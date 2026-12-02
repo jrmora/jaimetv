@@ -29,6 +29,29 @@ POPULARITY_WEIGHT = 0.1
 KEYWORD_WEIGHT = 2.0
 REQUEST_WORDS = set("""quiero quisiera busco buscando dame recomiendame recomienda recomiendas sugiereme sugiere
 muestrame ensename algo alguna algun alguno ver mirar""".split())
+# Shown on the empty Pick film with AI page, one group per capability. Each was checked on the real
+# catalog; "search" examples must go to the classic search, the others to the AI (see test_pick).
+PROMPT_EXAMPLES = [
+    ("Género y tipo", "Filtra por películas o series y por géneros, también excluyéndolos.", "ai",
+     ["Series de ciencia ficción", "Comedia romántica sin drama", "Un thriller de crimen"]),
+    ("Plataforma", "Solo lo que está en tus plataformas de suscripción.", "ai",
+     ["Series de ciencia ficción en Netflix", "Películas de acción en Prime Video", "Comedias en Disney+"]),
+    ("Época y duración", "Años, décadas y duración máxima o mínima.", "ai",
+     ["Comedias de los 90 de menos de hora y media", "Series estrenadas después de 2020",
+      "Un western clásico de antes de 1970"]),
+    ("Temas", "Navidad, Halloween, vampiros, zombis, superhéroes, dinosaurios…", "ai",
+     ["Comedias de navidad", "Series de vampiros", "Películas de superhéroes", "Algo con dinosaurios"]),
+    ("Describe lo que te apetece", "La IA compara tu descripción con la sinopsis de cada título.", "ai",
+     ["Una película de misterio con un ambiente oscuro", "Un documental sobre el espacio",
+      "Una historia de amor que haga llorar", "Una película sobre un robo perfecto"]),
+    ("Parecido a un título", "También con títulos de Latinoamérica; la saga se excluye.", "ai",
+     ["Algo parecido a Shrek", "Parecido a Juego de tronos", "Parecido a Stranger Things",
+      "Parecido a volver al futuro"]),
+    ("Lo que no has visto", "Usa tus marcas de «visto».", "ai",
+     ["Películas de superhéroes que no he visto", "Comedias de navidad que no he visto"]),
+    ("Búsqueda clásica", "Un nombre corto busca por título, actor o director.", "search",
+     ["Tom Hanks", "Christopher Nolan", "Matrix"]),
+]
 
 
 def looks_like_title(prompt, filters):

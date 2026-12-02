@@ -6,6 +6,7 @@ from unittest.mock import patch
 
 from app import create_app
 from catalog import fingerprint
+from recommender import PROMPT_EXAMPLES, looks_like_title
 from semantic import SemanticUnavailable
 from test_app import snapshot
 
@@ -46,8 +47,19 @@ class PickPageTests(unittest.TestCase):
         self.assertIn('href="/pick">Pick film with AI</a>', self.client.get("/movies").get_data(as_text=True))
         page = self.page("/pick")
         self.assertIn('id="pick-prompt"', page)
-        self.assertIn("Algo parecido a Shrek", page)
         self.assertNotIn("catalog-card", page)
+        for title, _, _, prompts in PROMPT_EXAMPLES:
+            self.assertIn(f'<h3 class="h6 mb-1">{title}</h3>', page)
+            for example in prompts:
+                self.assertIn(f">{example}</a>", page)
+        self.assertNotIn("pick-examples", self.page("/pick?q=comedias"))
+
+    def test_each_example_goes_to_the_mode_it_illustrates(self):
+        recommender = self.app.config["RECOMMENDER"]
+        for _, _, mode, prompts in PROMPT_EXAMPLES:
+            for example in prompts:
+                with self.subTest(example=example):
+                    self.assertEqual(looks_like_title(example, recommender.parse(example)), mode == "search")
 
     def test_ai_results_mix_kinds_and_each_card_keeps_its_kind(self):
         page = self.page("/pick?q=comedias")

@@ -11,14 +11,29 @@
     <button id="pick-submit" class="btn btn-primary search-button" type="submit"><span id="pick-spinner" class="spinner-border spinner-border-sm" aria-hidden="true" hidden></span><span>Buscar</span></button>
   </div>
   <p id="pick-status" class="visually-hidden" role="status" aria-live="polite"></p>
-  {% if not prompt %}
-  <p class="small text-muted mt-2 mb-0">Por ejemplo:
-    {% for example in ['Series de ciencia ficción en Netflix', 'Algo parecido a Shrek', 'Una película de misterio con un ambiente oscuro', 'Comedias de los 90 de menos de hora y media'] %}
-    <a href="{{ url_for('pick', q=example) }}">{{ example }}</a>{% if not loop.last %} · {% endif %}
-    {% endfor %}
-  </p>
-  {% endif %}
 </form>
+
+{% if not prompt %}
+<section class="pick-examples" aria-labelledby="pick-examples-heading">
+  <h2 id="pick-examples-heading" class="h5 mb-3">¿Qué puedes pedir? Prueba alguno de estos ejemplos</h2>
+  <div class="row row-cols-1 row-cols-md-2 row-cols-xl-4 g-3">
+    {% for title, description, mode, prompts in examples %}
+    <div class="col">
+      <div class="border rounded p-3 h-100 bg-body-tertiary">
+        <h3 class="h6 mb-1">{{ title }}</h3>
+        <p class="small text-muted mb-2">{{ description }}</p>
+        <ul class="list-unstyled small mb-0">
+          {% for example in prompts %}
+          <li class="mb-1"><a href="{{ url_for('pick', q=example) }}">{{ example }}</a></li>
+          {% endfor %}
+        </ul>
+      </div>
+    </div>
+    {% endfor %}
+  </div>
+  <p class="small text-muted mt-3 mb-0">Puedes combinarlo todo: «Comedias de navidad en Netflix de menos de hora y media que no he visto». Lo que no se puede comprobar con los datos del catálogo («no muy violenta») se avisa en lugar de inventarlo.</p>
+</section>
+{% endif %}
 
 {% if message %}<div class="alert alert-warning" role="status">{{ message }}</div>{% endif %}
 

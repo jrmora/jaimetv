@@ -854,6 +854,11 @@ apetece (*Una comedia de los 90 de menos de hora y media en Netflix*, *Algo pare
 Shrek*), responde la IA. Un enlace permite cambiar de modo, y si la búsqueda clásica
 no encuentra nada, contesta la IA.
 
+Mientras el campo está vacío, la página muestra ejemplos agrupados por capacidad
+(género y tipo, plataforma, época y duración, temas, descripción libre, parecido a un
+título, lo que no has visto y búsqueda clásica); cada ejemplo es un enlace que lanza
+esa búsqueda. La lista está en `PROMPT_EXAMPLES` (`recommender.py`).
+
 Con la IA, la página muestra lo que entendió («Entendí: Tipo: películas · Género:
 comedia · Año: 1990–1999…»), el orden usado y los avisos, y después las tarjetas
 habituales, 20 por página, con la etiqueta Película o Serie:
