@@ -1,0 +1,94 @@
+import re
+import tempfile
+import unittest
+from pathlib import Path
+from unittest.mock import patch
+
+from app import create_app
+from catalog import fingerprint
+from semantic import SemanticUnavailable
+from test_app import snapshot
+
+
+class FakeEncoder:
+    model_id = "fake-model"
+
+    def unavailable_reason(self):
+        return None
+
+
+class PickPageTests(unittest.TestCase):
+    def setUp(self):
+        self.temp = tempfile.TemporaryDirectory()
+        self.addCleanup(self.temp.cleanup)
+        self.app = create_app(Path(self.temp.name) / "catalog.db")
+        self.store = self.app.config["CATALOG_STORE"]
+        self.store.replace(snapshot())
+        for kind, record_id, tmdb_id, genres, votes in (("movies", "10", 1, ["Comedia"], 50),
+                                                        ("series", "20", 2, ["Comedia"], 30),
+                                                        ("movies", "11", 3, ["Drama"], 90)):
+            raw = self.store.detail(kind, record_id)["data"]
+            self.store.save_tmdb(kind, record_id, "CA", fingerprint(raw), {
+                "status": "matched", "id": tmdb_id, "title": raw["name"], "genres": genres,
+                "overview": "Sinopsis.", "votes": votes, "rating": 7,
+            })
+        self.app.config["RECOMMENDER"].encoder = FakeEncoder()
+        self.client = self.app.test_client()
+
+    def page(self, url):
+        response = self.client.get(url)
+        self.assertEqual(response.status_code, 200)
+        html = response.get_data(as_text=True)
+        return html[html.index("<main"):html.index("</main>")]
+
+    def test_navigation_and_empty_page(self):
+        self.assertIn('href="/pick">Pick film with AI</a>', self.client.get("/movies").get_data(as_text=True))
+        page = self.page("/pick")
+        self.assertIn('id="pick-prompt"', page)
+        self.assertIn("Algo parecido a Shrek", page)
+        self.assertNotIn("catalog-card", page)
+
+    def test_ai_results_mix_kinds_and_each_card_keeps_its_kind(self):
+        page = self.page("/pick?q=comedias")
+        self.assertIn("<strong>Entendí:</strong> Género: comedia", page)
+        self.assertIn("más votados en TMDB", page)
+        cards = re.findall(r'<article class="catalog-card.*?</article>', page, re.S)
+        self.assertEqual(len(cards), 2)
+        self.assertIn("/catalog/movies/detail?id=10", cards[0])
+        self.assertIn(">Película<", cards[0])
+        self.assertIn("/catalog/series/detail?id=20", cards[1])
+        self.assertIn(">Serie<", cards[1])
+        self.assertIn('action="/catalog/series/20/watched"', cards[1])
+        self.assertIn("/pick?q=comedias&amp;mode=search", page)
+        self.assertNotIn(">Película<", self.page("/movies"), "catalog pages keep their cards unchanged")
+
+    def test_short_names_use_the_classic_search_and_can_switch(self):
+        for url in ("/pick?q=Batman", "/pick?q=Batman&mode=search"):
+            page = self.page(url)
+            self.assertIn("Películas · 1", page)
+            self.assertIn("Series · 1", page)
+            self.assertIn("/pick?q=Batman&amp;mode=ai", page)
+            self.assertNotIn("Entendí", page)
+        self.assertIn("<strong>Entendí:</strong>", self.page("/pick?q=Batman&mode=ai"))
+
+    def test_no_classic_match_falls_back_to_the_ai(self):
+        page = self.page("/pick?q=Zzzqx")
+        self.assertIn("No encontré títulos, actores ni directores con «Zzzqx»", page)
+        self.assertIn("El índice de IA todavía no existe.", page)
+        self.assertEqual(len(re.findall(r'<article class="catalog-card', page)), 3)
+
+    def test_model_failures_are_shown_without_breaking_the_page(self):
+        with patch.object(self.app.config["RECOMMENDER"], "recommend",
+                          side_effect=SemanticUnavailable("No se pudo cargar el modelo.")):
+            page = self.page("/pick?q=algo+raro+y+oscuro")
+        self.assertIn("No se pudo cargar el modelo.", page)
+        self.assertNotIn("catalog-card", page)
+
+    def test_invalid_requests(self):
+        for url in ("/pick?q=x&mode=other", "/pick?q=" + "a" * 301, "/pick?q=comedias&page=0"):
+            with self.subTest(url=url):
+                self.assertEqual(self.client.get(url).status_code, 400)
+
+
+if __name__ == "__main__":
+    unittest.main()

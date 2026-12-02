@@ -2,8 +2,10 @@
 {% macro cards(result, kind, filters) %}
 <div class="catalog-grid">
   {% for item in result['items'] %}
+  {# Mixed lists (Pick film with AI) give each card its own kind. #}
+  {% set item_kind = item.kind or kind %}
   <article class="catalog-card border rounded bg-body overflow-hidden{% if item.unavailable %} is-unavailable{% endif %}">
-    <a class="poster-link" href="{{ url_for('detail', kind=kind, id=item.id, **filters) }}" aria-label="Ver ficha de {{ item.name }}">
+    <a class="poster-link" href="{{ url_for('detail', kind=item_kind, id=item.id, **filters) }}" aria-label="Ver ficha de {{ item.name }}">
       {% if item.poster_url %}
       <img class="catalog-poster" src="{{ item.poster_url }}" alt="Portada de {{ item.name }}" loading="lazy" referrerpolicy="no-referrer">
       <span class="poster-placeholder" hidden>No se pudo cargar la portada.</span>
@@ -26,7 +28,10 @@
       {% endif %}
     </a>
     <div class="p-3">
-      <h2 class="h6 mb-2"><a class="text-body text-decoration-none" href="{{ url_for('detail', kind=kind, id=item.id, **filters) }}">{{ item.name }}</a></h2>
+      <h2 class="h6 mb-2"><a class="text-body text-decoration-none" href="{{ url_for('detail', kind=item_kind, id=item.id, **filters) }}">{{ item.name }}</a></h2>
+      {% if item.kind %}
+      <p class="mb-2"><span class="badge text-bg-light border">{{ 'Película' if item.kind == 'movies' else 'Serie' }}</span></p>
+      {% endif %}
       {% if item.unavailable %}
       <p class="mb-2"><span class="badge text-bg-danger" title="El proveedor ya no ofrece este título">Ya no disponible</span></p>
       {% endif %}
@@ -41,9 +46,9 @@
       <p class="small text-muted mb-1">{{ item.votes }} votos{% if item.votes < 100 %} · Pocos votos{% endif %}</p>
       {% endif %}
       <div class="d-flex flex-wrap align-items-center gap-2">
-      {{ watched_button(item.id, item.watched, sync_csrf, filters, icon_only=true, kind=kind) }}
-      {{ banned_button(item.id, item.banned, sync_csrf, filters, icon_only=true, kind=kind) }}
-      {{ watchlist_button(kind, item.id, item.watchlisted, sync_csrf) }}
+      {{ watched_button(item.id, item.watched, sync_csrf, filters, icon_only=true, kind=item_kind) }}
+      {{ banned_button(item.id, item.banned, sync_csrf, filters, icon_only=true, kind=item_kind) }}
+      {{ watchlist_button(item_kind, item.id, item.watchlisted, sync_csrf) }}
       </div>
     </div>
   </article>

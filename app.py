@@ -27,7 +27,7 @@ from provider_logos import provider_icons
 from tmdb_jobs import TMDBBatch
 from semantic import SemanticEncoder, SemanticUnavailable
 from semantic_jobs import SemanticIndexer
-from recommender import Recommender
+from recommender import PAGE_SIZE, Recommender, looks_like_title
 from platforms import ordered_platforms
 from auth import configure_auth
 from updater import read_state, write_state
@@ -606,6 +606,53 @@ def create_app(db_path=None):
     @app.get("/api/openapi.json")
     def openapi_spec():
         return jsonify(build_openapi_spec())
+
+    def pick_cards(found):
+        """Catalog cards for the recommender's titles, in its order. Logos are grouped per kind because
+        a movie and a series can share a record id."""
+        cards = {}
+        for kind in KINDS:
+            ids = [item["record_id"] for item in found if item["kind"] == kind]
+            if ids:
+                group = {"items": store.cards(kind, ids)}
+                card_provider_icons(group)
+                cards.update({(kind, card["id"]): {**card, "kind": kind} for card in group["items"]})
+        return [cards[key] for key in ((item["kind"], item["record_id"]) for item in found) if key in cards]
+
+    @app.get("/pick")
+    def pick():
+        prompt = " ".join(request.args.get("q", "").split())
+        mode = request.args.get("mode", "auto")
+        if mode not in {"auto", "ai", "search"} or len(prompt) > 300:
+            abort(400, description="Petición inválida: escribe hasta 300 caracteres.")
+        page = page_number()
+        context = {"prompt": prompt, "mode_used": None, "message": None}
+        use_search = bool(prompt) and (mode == "search" or (
+            mode == "auto" and looks_like_title(prompt, recommender.parse(prompt))))
+        if use_search:
+            classic = {kind: store.query(kind, q=prompt, sort="desc", sort_by="votes", page=1, watched="all")
+                       for kind in KINDS}
+            if mode == "auto" and not any(found["total"] for found in classic.values()):
+                use_search = False
+                context["message"] = f"No encontré títulos, actores ni directores con «{prompt}»; esto es lo que propone la IA."
+            else:
+                for found in classic.values():
+                    found["items"] = found["items"][:PAGE_SIZE]
+                    card_provider_icons(found)
+                context.update(mode_used="search", classic=classic)
+        if prompt and not use_search:
+            try:
+                found = recommender.recommend(prompt, page)
+            except SemanticUnavailable as exc:
+                context["message"] = str(exc)
+            else:
+                result = {"items": pick_cards(found["items"]), "total": found["total"],
+                          "page": found["page"], "pages": found["pages"]}
+                context.update(
+                    mode_used="ai", result=result, understood=found["understood"], notes=found["notes"],
+                    order=found["order"], pagination=page_links(result, "pick", {"q": prompt, "mode": mode}),
+                )
+        return render_template("pick.html", active="pick", labels=LABELS, **context)
 
     @app.get("/movies", defaults={"kind": "movies"})
     @app.get("/series", defaults={"kind": "series"})

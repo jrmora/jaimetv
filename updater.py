@@ -80,7 +80,7 @@ def deploy():
                 subprocess.run(
                     [str(python), "-m", "unittest", "test_vod_only", "test_tmdb_filters", "test_tmdb_people",
                      "test_movie_versions", "test_title_index", "test_kids_categories", "test_performance", "test_database_concurrency", "test_recommendations", "test_watchlist", "test_trailer_player", "test_admin", "test_auth", "test_updater",
-                     "test_web_sync", "test_watched", "test_banned", "test_prompt_filters", "test_semantic", "test_semantic_index", "test_recommender"],
+                     "test_web_sync", "test_watched", "test_banned", "test_prompt_filters", "test_semantic", "test_semantic_index", "test_recommender", "test_pick"],
                     cwd=code, env=test_env, check=True, capture_output=True, timeout=900,
                 )
                 # The existing virtualenv path must stay stable for systemd and its scripts.

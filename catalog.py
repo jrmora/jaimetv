@@ -1354,14 +1354,10 @@ class CatalogStore:
         source += f""" LEFT JOIN title_index idx ON idx.kind='{kind}' AND idx.record_id=s.{key}
             LEFT JOIN tmdb_metadata score ON idx.matched AND score.kind='{kind}'
                 AND score.country='CA' AND score.record_id=s.{key}"""
-        watched_projection = f", {banned_expression} AS banned, {watched_expression} AS watched"
-        display_name = "CASE WHEN versions.version_count>1 THEN COALESCE(NULLIF(json_extract(score.payload, '$.title'), ''), s.name) ELSE s.name END"
         sort_name = "CASE WHEN versions.version_count>1 THEN COALESCE(NULLIF(idx.title_key, ''), idx.name_key) ELSE idx.name_key END"
         group_by = " GROUP BY versions.group_key"
         # SQLite takes bare columns from the row supplying this single MIN.
         identity_projection = f"MIN(s.{key})"
-        version_projection = ", versions.version_count AS version_count"
-        unavailable_expression = "versions.unavailable"
         if sort_by == "name":
             order = sort_name
         with self.connect() as db:
@@ -1399,25 +1395,12 @@ class CatalogStore:
             total = None
             limit = ""
 
-            projection_params = []
-            provider_projection = ""
             if my_services == 1:
                 logo_providers = selected_providers
             elif my_services == 0:
                 logo_providers = selected_providers or self.subscriptions()
             else:
                 logo_providers = []
-            if logo_providers:
-                platform_condition = f"AND PLATFORM_NAME(provider.value) IN ({','.join('?' for _ in logo_providers)})"
-                # Project only the logos relevant to the selected display mode.
-                provider_projection = f""", (
-                    SELECT json_group_array(DISTINCT PLATFORM_NAME(provider.value))
-                    FROM json_each(score.payload, '$.providers') availability,
-                        json_each(availability.value) provider
-                    WHERE (?='all' OR availability.key=?)
-                        {platform_condition}
-                ) AS matched_services"""
-                projection_params.extend((access, access, *logo_providers))
             query_params = list(params)
             if sort_by == "rating":
                 started = time.perf_counter()
@@ -1444,24 +1427,69 @@ class CatalogStore:
                     {limit}""",
                 query_params,
             )]
-            rows = db.execute(
-                f"""SELECT s.{key} AS id, {display_name} AS name, s.category_id, {tmdb_rating} AS rating,
-                           {votes} AS votes, {year} AS year, {watchlist_expression} AS watchlisted,
-                           {genre_expression} AS genre, COALESCE(c.category_name, 'Sin categoría') AS category_name,
-                           json_extract(s.raw_json, '$.youtube_trailer') AS youtube_trailer,
-                           json_extract(s.raw_json, '$.stream_icon') AS preview_icon,
-                           json_extract(s.raw_json, '$.cover') AS preview_cover,
-                           {unavailable_expression} AS unavailable
-                           {watched_projection}
-                           {provider_projection}
-                           {version_projection}
-                    FROM {source} WHERE s.{key} IN (SELECT value FROM json_each(?))
-                    """,
-                projection_params + [json.dumps(ids)],
-            ).fetchall()
-            position = {record_id: index for index, record_id in enumerate(ids)}
-            rows.sort(key=lambda row: position[row["id"]])
+            items = self._card_items(db, kind, ids, logo_providers, access)
             record_timing("select_rows", started)
+        result = {
+            "items": items,
+            "total": len(items) if total is None else total,
+        }
+        if include_genres:
+            result.update(available_genres=available_genres, selected_genres=active_genres)
+        if page is not None:
+            result.update(page=page, pages=pages, per_page=50)
+        return result
+
+    def cards(self, kind, record_ids, access="flatrate"):
+        """Card data for these copies, in this order, with the subscription logos; nothing is filtered out."""
+        if kind not in KINDS:
+            raise ValueError("Tipo de catálogo inválido.")
+        ids = [text(value) for value in record_ids]
+        if not ids:
+            return []
+        services = self.subscriptions()
+        with self.connect() as db:
+            self._prepare_title_versions(db, kind)
+            return self._card_items(db, kind, ids, services, access)
+
+    def _card_items(self, db, kind, ids, logo_providers, access):
+        """Card fields for record ids (needs the {kind}_versions temp table); keeps the order of `ids`."""
+        table, categories, key = KINDS[kind]
+        source = f"""{table} s LEFT JOIN {categories} c ON c.category_id = s.category_id
+            JOIN {kind}_versions versions ON versions.record_id=s.{key}
+            LEFT JOIN title_index idx ON idx.kind='{kind}' AND idx.record_id=s.{key}
+            LEFT JOIN tmdb_metadata score ON idx.matched AND score.kind='{kind}'
+                AND score.country='CA' AND score.record_id=s.{key}"""
+        display_name = "CASE WHEN versions.version_count>1 THEN COALESCE(NULLIF(json_extract(score.payload, '$.title'), ''), s.name) ELSE s.name END"
+        genre_expression = "(SELECT group_concat(value, ', ') FROM json_each(score.payload, '$.genres'))"
+        projection_params = []
+        provider_projection = ""
+        if logo_providers:
+            platform_condition = f"AND PLATFORM_NAME(provider.value) IN ({','.join('?' for _ in logo_providers)})"
+            # Project only the logos relevant to the selected display mode.
+            provider_projection = f""", (
+                SELECT json_group_array(DISTINCT PLATFORM_NAME(provider.value))
+                FROM json_each(score.payload, '$.providers') availability,
+                    json_each(availability.value) provider
+                WHERE (?='all' OR availability.key=?)
+                    {platform_condition}
+            ) AS matched_services"""
+            projection_params.extend((access, access, *logo_providers))
+        rows = db.execute(
+            f"""SELECT s.{key} AS id, {display_name} AS name, s.category_id, idx.rating AS rating,
+                       idx.votes AS votes, idx.year AS year, versions.watchlisted AS watchlisted,
+                       {genre_expression} AS genre, COALESCE(c.category_name, 'Sin categoría') AS category_name,
+                       json_extract(s.raw_json, '$.youtube_trailer') AS youtube_trailer,
+                       json_extract(s.raw_json, '$.stream_icon') AS preview_icon,
+                       json_extract(s.raw_json, '$.cover') AS preview_cover,
+                       versions.unavailable AS unavailable,
+                       versions.banned AS banned, versions.watched AS watched
+                       {provider_projection}, versions.version_count AS version_count
+                FROM {source} WHERE s.{key} IN (SELECT value FROM json_each(?))
+                """,
+            projection_params + [json.dumps(ids)],
+        ).fetchall()
+        position = {record_id: index for index, record_id in enumerate(ids)}
+        rows.sort(key=lambda row: position[row["id"]])
         items = []
         for row in rows:
             item = dict(row)
@@ -1476,15 +1504,7 @@ class CatalogStore:
             item["poster_url"] = valid_image(icon) or valid_image(cover)
             item["preview_url"] = item["poster_url"] if kind in {"movies", "series"} else None
             items.append(item)
-        result = {
-            "items": items,
-            "total": len(rows) if total is None else total,
-        }
-        if include_genres:
-            result.update(available_genres=available_genres, selected_genres=active_genres)
-        if page is not None:
-            result.update(page=page, pages=pages, per_page=50)
-        return result
+        return items
 
     def detail(self, kind, record_id):
         table, _, key = KINDS[kind]
