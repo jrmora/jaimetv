@@ -27,7 +27,7 @@ from provider_logos import provider_icons
 from tmdb_jobs import TMDBBatch
 from semantic import SemanticEncoder, SemanticUnavailable
 from semantic_jobs import SemanticIndexer
-from recommender import PAGE_SIZE, Recommender, looks_like_title
+from recommender import PAGE_SIZE, Recommender, TitleLookup, looks_like_title
 from platforms import ordered_platforms
 from auth import configure_auth
 from updater import read_state, write_state
@@ -83,7 +83,8 @@ def create_app(db_path=None):
     sync_lock = threading.Lock()
     sync_state = {"status": "idle"}
     encoder = SemanticEncoder()
-    recommender = Recommender(store, encoder)
+    title_lookup = TitleLookup(lambda: app.config.get("TMDB_CLIENT_FACTORY", TMDBClient)(), app.logger)
+    recommender = Recommender(store, encoder, title_lookup=title_lookup)
     app.config["RECOMMENDER"] = recommender
     semantic_indexer = SemanticIndexer(store, app.logger, encoder, on_finish=recommender.invalidate)
     app.config["SEMANTIC_INDEXER"] = semantic_indexer

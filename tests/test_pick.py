@@ -33,6 +33,7 @@ class PickPageTests(unittest.TestCase):
                 "overview": "Sinopsis.", "votes": votes, "rating": 7,
             })
         self.app.config["RECOMMENDER"].encoder = FakeEncoder()
+        self.app.config["RECOMMENDER"].title_lookup = lambda query: []
         self.client = self.app.test_client()
 
     def page(self, url):
@@ -81,6 +82,11 @@ class PickPageTests(unittest.TestCase):
         self.assertIn("No encontré títulos, actores ni directores con «Zzzqx»", page)
         self.assertIn("El índice de IA todavía no existe.", page)
         self.assertEqual(len(re.findall(r'<article class="catalog-card', page)), 3)
+
+    def test_empty_ai_results_explain_what_to_do(self):
+        page = self.page("/pick?q=comedias+de+navidad")
+        self.assertIn("Ningún título del catálogo cumple lo que pediste.", page)
+        self.assertNotIn("sincroniza el catálogo", page)
 
     def test_model_failures_are_shown_without_breaking_the_page(self):
         with patch.object(self.app.config["RECOMMENDER"], "recommend",

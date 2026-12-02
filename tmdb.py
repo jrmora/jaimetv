@@ -234,6 +234,18 @@ class TMDBClient:
             raise TMDBError("TMDB devolvió recomendaciones con un formato inesperado.")
         return list(dict.fromkeys(item["id"] for item in results if not item.get("adult")))
 
+    def find_titles(self, query, limit=5):
+        """TMDB's best movie and series matches for a free title, in any country's naming."""
+        data = self.get("search/multi", {"query": str(query)[:200], "language": "es-ES", "include_adult": "false"})
+        results = data.get("results")
+        if not isinstance(results, list):
+            raise TMDBError("TMDB devolvió una búsqueda con un formato inesperado.")
+        kinds = {"movie": "movies", "tv": "series"}
+        found = [(kinds[item["media_type"]], item["id"], str(item.get("title") or item.get("name") or ""))
+                 for item in results if isinstance(item, dict) and item.get("media_type") in kinds
+                 and type(item.get("id")) is int and item["id"] > 0 and not item.get("adult")]
+        return found[:limit]
+
     def search(self, kind, data):
         media = "movie" if kind == "movies" else "tv"
         titles, year = search_terms(data)

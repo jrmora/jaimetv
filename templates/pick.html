@@ -33,7 +33,7 @@
   <p class="text-muted mb-0" role="status">{{ result.total }} resultados</p>
   {{ pager(result, pagination, compact=true) }}
 </div>
-{{ cards(result, 'movies', {}) }}
+{{ cards(result, 'movies', {}, empty='Ningún título del catálogo cumple lo que pediste. Prueba con una descripción más amplia.') }}
 {{ pager(result, pagination) }}
 {% elif mode_used == 'search' %}
 <p class="small mb-3">Búsqueda por título, actor o director. <a href="{{ url_for('pick', q=prompt, mode='ai') }}">Pedírselo a la IA</a></p>

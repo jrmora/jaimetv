@@ -1,5 +1,5 @@
 {% from "watched.html" import watched_button, banned_button, watchlist_button %}
-{% macro cards(result, kind, filters) %}
+{% macro cards(result, kind, filters, empty='No hay resultados. Cambia los filtros o sincroniza el catálogo.') %}
 <div class="catalog-grid">
   {% for item in result['items'] %}
   {# Mixed lists (Pick film with AI) give each card its own kind. #}
@@ -53,7 +53,7 @@
     </div>
   </article>
   {% else %}
-  <p class="text-muted">No hay resultados. Cambia los filtros o sincroniza el catálogo.</p>
+  <p class="text-muted">{{ empty }}</p>
   {% endfor %}
 </div>
 {% endmacro %}

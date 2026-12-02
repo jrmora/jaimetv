@@ -865,7 +865,11 @@ habituales, 20 por página, con la etiqueta Película o Serie:
 - **Orden por parecido**: lo subjetivo («con un ambiente oscuro») se compara con
   el título, los géneros y la sinopsis TMDB de cada título. «Parecido a *título*»
   suma además géneros, palabras clave TMDB compartidas y popularidad, exige un
-  género en común y excluye la saga del título. Solo se comparan títulos con
+  género en común y excluye la saga del título. Si el título no está escrito igual
+  en el catálogo («Volver al futuro» es «Regreso al futuro» en TMDB España), se
+  busca en TMDB, que conoce los títulos de todos los países: una consulta de
+  ~0,5 s la primera vez, guardada en memoria después, con un máximo de 3 s de espera.
+  Solo se comparan títulos con
   sinopsis, como máximo los 100 más cercanos. Si no hay nada subjetivo, se ordena
   por votos.
 - **Lo que no se puede comprobar** («no muy violento») se avisa y no se tiene en

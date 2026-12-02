@@ -13,8 +13,10 @@ import time
 
 import numpy as np
 
+from catalog import record_timing
 from prompt_filters import KINDS, fold, genre_concepts, parse_prompt, reference_concepts
 from semantic import DIMENSIONS, SemanticUnavailable
+from tmdb import TMDBError
 
 PAGE_SIZE = 20
 # Beyond the closest titles, similarity no longer means much; strict-filter lists are not capped.
@@ -67,10 +69,74 @@ class Catalog:
                         for index, entry in enumerate(self.titles) for record_id in entry["record_ids"]}
 
 
+def saga_names(names):
+    """A title's names plus their base name, without a subtitle or a trailing number:
+    "Fast & Furious X" and "Regreso al futuro II" also exclude the rest of their saga."""
+    result = list(names)
+    for name in names:
+        base = re.split(r"\s*(?::| - )\s*", name, maxsplit=1)[0]
+        base = re.sub(r"(?:\s+(?:\d+|[ivxlc]+))+$", "", base).strip()
+        if base != name and len(base) >= 4 and base not in result:
+            result.append(base)
+    return result
+
+
+class TitleLookup:
+    """Finds a title the catalog names differently (Latin American "Volver al futuro" is "Regreso al
+    futuro" in TMDB es-ES) through TMDB search, which knows every country's titles.
+
+    Answers are kept in memory: [] means TMDB knows nothing, a list holds (kind, tmdb_id, title) in
+    TMDB's order. A request waits at most `timeout` seconds; a slower answer is kept for the next try.
+    Errors are not kept, so a pause or network failure is retried later.
+    """
+
+    def __init__(self, client_factory, logger=None, timeout=3.0, limit=500):
+        self.client_factory = client_factory
+        self.logger = logger
+        self.timeout = timeout
+        self.limit = limit
+        self.lock = threading.Lock()
+        self.cache = {}
+        self.pending = {}
+
+    def __call__(self, query):
+        key = fold(" ".join(str(query).split()))[0]
+        with self.lock:
+            if key in self.cache:
+                return self.cache[key]
+            thread = self.pending.get(key)
+            if thread is None:
+                thread = self.pending[key] = threading.Thread(
+                    target=self._fetch, args=(key, query), name="tmdb-title-lookup", daemon=True)
+                thread.start()
+        started = time.perf_counter()
+        thread.join(self.timeout)
+        record_timing("title_lookup", started)
+        with self.lock:
+            return self.cache.get(key)
+
+    def _fetch(self, key, query):
+        try:
+            found = self.client_factory().find_titles(query)
+        except Exception as exc:
+            # TMDBError messages are safe to log; other errors could carry credential-bearing URLs.
+            if self.logger:
+                self.logger.warning("No se pudo buscar un título en TMDB: %s",
+                                    exc if isinstance(exc, TMDBError) else type(exc).__name__)
+            found = None
+        with self.lock:
+            self.pending.pop(key, None)
+            if found is not None:
+                if len(self.cache) >= self.limit:
+                    self.cache.pop(next(iter(self.cache)))
+                self.cache[key] = found
+
+
 class Recommender:
-    def __init__(self, store, encoder, max_age=900):
+    def __init__(self, store, encoder, max_age=900, title_lookup=None):
         self.store = store
         self.encoder = encoder
+        self.title_lookup = title_lookup
         self.max_age = max_age
         self.lock = threading.Lock()
         self.load_lock = threading.Lock()
@@ -148,20 +214,40 @@ class Recommender:
         reason = self.encoder.unavailable_reason() if wants_similarity else None
         if wants_similarity and not reason and not catalog.indexed.any():
             reason = "El índice de IA todavía no existe."
+        understood = filters.describe()
         if filters.reference:
             wanted = fold(filters.reference)[0]
             found = [index for index, names in enumerate(catalog.names) if wanted in names]
-            if not found:
-                notes.append(f"No encontré «{filters.reference}» en el catálogo.")
+            position = max(found, key=lambda index: catalog.votes[index]) if found else None
+            missing = f"No encontré «{filters.reference}» en el catálogo."
+            # Saga: titles containing the reference's name; via TMDB, also the typed name and TMDB's other answers.
+            typed_names, saga_positions = [], set()
+            if position is None and self.title_lookup:
+                tmdb = self.title_lookup(filters.reference)
+                position = next((catalog.positions[(kind, tmdb_id)] for kind, tmdb_id, _ in tmdb or []
+                                 if (kind, tmdb_id) in catalog.positions), None)
+                if position is not None:
+                    typed_names.append(wanted)
+                    saga_positions = {catalog.positions[(kind, tmdb_id)] for kind, tmdb_id, _ in tmdb
+                                      if (kind, tmdb_id) in catalog.positions}
+                    understood = [f"Parecido a: {catalog.titles[position]['titles'][0]} (buscaste «{filters.reference}»)"
+                                  if part == f"Parecido a: {filters.reference}" else part for part in understood]
+                elif tmdb:
+                    missing = f"«{filters.reference}» ({tmdb[0][2]}) está en TMDB, pero no en tu catálogo."
+                elif tmdb is None:
+                    missing = f"No encontré «{filters.reference}» en el catálogo y no se pudo consultar TMDB a tiempo."
+            if position is None:
+                notes.append(missing)
                 mask[:] = False
             else:
-                position = max(found, key=lambda index: catalog.votes[index])
                 reference = catalog.titles[position]
-                saga = re.compile("|".join(r"(?<!\w)" + re.escape(name) + r"(?!\w)" for name in catalog.names[position]))
+                saga = re.compile("|".join(r"(?<!\w)" + re.escape(name) + r"(?!\w)"
+                                           for name in saga_names([*catalog.names[position], *typed_names])))
                 genres = reference_concepts(reference["kind"], reference["genres"])
                 mask &= np.array([
                     (not genres or bool(genres & concepts)) and not any(saga.search(name) for name in names)
-                    for names, concepts in zip(catalog.names, catalog.concepts)], dtype=bool)
+                    and index not in saga_positions
+                    for index, (names, concepts) in enumerate(zip(catalog.names, catalog.concepts))], dtype=bool)
                 if not reason and catalog.indexed[position]:
                     order, scores = "similar", self.similar_scores(catalog, position, genres)
                 elif not reason:
@@ -190,7 +276,7 @@ class Recommender:
             items.append({"kind": entry["kind"], "tmdb_id": entry["tmdb_id"], "record_id": entry["record_ids"][0],
                           "title": entry["titles"][0] if entry["titles"] else "", "score": float(scores[index])})
         return {
-            "filters": filters, "understood": filters.describe(), "notes": notes, "order": order,
+            "filters": filters, "understood": understood, "notes": notes, "order": order,
             "reference": reference and {"kind": reference["kind"], "record_id": reference["record_ids"][0],
                                         "title": reference["titles"][0]},
             "items": items, "total": len(ranked), "page": page, "pages": pages,

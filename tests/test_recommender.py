@@ -1,14 +1,17 @@
 import hashlib
 import tempfile
+import threading
 import time
 import unittest
 from pathlib import Path
+from unittest.mock import Mock
 
 import numpy as np
 
 from app import create_app
 from catalog import fingerprint
-from recommender import PAGE_SIZE, looks_like_title
+from recommender import PAGE_SIZE, TitleLookup, looks_like_title, saga_names
+from tmdb import TMDBClient, TMDBError
 from test_app import snapshot
 
 
@@ -59,6 +62,8 @@ class RecommenderTests(unittest.TestCase):
         self.encoder = FakeEncoder()
         self.recommender = self.app.config["RECOMMENDER"]
         self.recommender.encoder = self.encoder
+        self.lookup = Mock(return_value=[])
+        self.recommender.title_lookup = self.lookup
 
     KEYWORDS = {"1": ["parody", "spoof"], "7": ["parody", "spoof"]}
 
@@ -110,6 +115,69 @@ class RecommenderTests(unittest.TestCase):
         self.match("movies", "3", 3, "Bromas", ["Comedia"], "Bromas pesadas en Nochebuena.", 10, unit(0.9, 0.1))
         self.recommender.catalog = None
         self.assertEqual(self.titles("comedias de navidad"), ["Bromas"])
+
+    def test_reference_named_differently_is_found_through_tmdb(self):
+        self.lookup.return_value = [("movies", 999, "No está"), ("movies", 1, "Risas"), ("movies", 3, "Bromas")]
+        result = self.recommender.recommend("parecido a Volver a reír")
+        self.assertEqual(result["reference"]["title"], "Risas")
+        self.assertIn("Parecido a: Risas (buscaste «Volver a reír»)", result["understood"])
+        titles = [item["title"] for item in result["items"]]
+        self.assertEqual(titles[0], "Parodia")
+        self.assertNotIn("Bromas", titles, "TMDB's other answers for the typed name are the saga")
+        self.lookup.return_value = [("movies", 999, "Harry Potter")]
+        result = self.recommender.recommend("parecido a Harry Potter")
+        self.assertEqual(result["items"], [])
+        self.assertIn("«Harry Potter» (Harry Potter) está en TMDB, pero no en tu catálogo.", result["notes"])
+        self.lookup.return_value = None
+        self.assertIn("no se pudo consultar TMDB a tiempo", self.recommender.recommend("parecido a Otra")["notes"][0])
+        self.lookup.reset_mock()
+        self.recommender.recommend("parecido a Risas")
+        self.lookup.assert_not_called()
+
+    def test_saga_names_drop_subtitles_and_numbering(self):
+        self.assertEqual(saga_names(["fast & furious x"]), ["fast & furious x", "fast & furious"])
+        self.assertEqual(saga_names(["regreso al futuro ii"]), ["regreso al futuro ii", "regreso al futuro"])
+        self.assertEqual(saga_names(["alien: el octavo pasajero"]), ["alien: el octavo pasajero", "alien"])
+        self.assertEqual(saga_names(["toy story 3"]), ["toy story 3", "toy story"])
+        self.assertEqual(saga_names(["up 2"]), ["up 2"], "too short to be a saga name")
+        self.assertEqual(saga_names(["el padrino"]), ["el padrino"])
+
+    def test_title_lookup_caches_answers_waits_briefly_and_retries_errors(self):
+        client = Mock()
+        client.find_titles.return_value = [("movies", 105, "Regreso al futuro")]
+        lookup = TitleLookup(lambda: client, timeout=1)
+        self.assertEqual(lookup("Volver al  futuro"), [("movies", 105, "Regreso al futuro")])
+        self.assertEqual(lookup("volver al futuro"), [("movies", 105, "Regreso al futuro")])
+        client.find_titles.assert_called_once()
+        client.find_titles.side_effect = TMDBError("TMDB limitado")
+        self.assertIsNone(lookup("otra"))
+        client.find_titles.side_effect = None
+        client.find_titles.return_value = []
+        self.assertEqual(lookup("otra"), [], "errors are not cached")
+        release = threading.Event()
+        client.find_titles.side_effect = lambda query: release.wait(5) and [("series", 1, "Lenta")]
+        slow = TitleLookup(lambda: client, timeout=0.05)
+        self.assertIsNone(slow("lenta"))
+        release.set()
+        deadline = time.monotonic() + 5
+        while slow("lenta") is None:
+            self.assertLess(time.monotonic(), deadline)
+        self.assertEqual(slow("lenta"), [("series", 1, "Lenta")], "a late answer serves the next request")
+
+    def test_tmdb_title_search_keeps_movies_and_series_in_order(self):
+        client = TMDBClient.__new__(TMDBClient)
+        client.get = Mock(return_value={"results": [
+            {"media_type": "person", "id": 1, "name": "Actor"},
+            {"media_type": "movie", "id": 105, "title": "Regreso al futuro"},
+            {"media_type": "tv", "id": 4745, "name": "Regreso al futuro"},
+            {"media_type": "movie", "id": 0, "title": "Inválida"},
+        ]})
+        self.assertEqual(client.find_titles("volver al futuro"),
+                         [("movies", 105, "Regreso al futuro"), ("series", 4745, "Regreso al futuro")])
+        self.assertEqual(client.get.call_args.args[0], "search/multi")
+        client.get.return_value = {"results": "x"}
+        with self.assertRaises(TMDBError):
+            client.find_titles("x")
 
     def test_without_the_model_strict_filters_still_answer(self):
         self.encoder.reason = "La IA no está instalada en este servidor."
