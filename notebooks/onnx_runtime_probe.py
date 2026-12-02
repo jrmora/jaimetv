@@ -13,6 +13,7 @@ import importlib
 import json
 import os
 import platform
+import re
 import resource
 import sys
 import time
@@ -169,8 +170,20 @@ def catalog_rows(database):
                 genres = payload.get("genres") if isinstance(payload.get("genres"), list) else []
                 genres = [name.strip() for name in genres if isinstance(name, str) and name.strip()]
                 text = " ".join(part for part in (title, " ".join(genres), overview) if part).strip()
+                release = payload.get("release_date") if isinstance(payload.get("release_date"), str) else ""
+                providers = payload.get("providers") if isinstance(payload.get("providers"), dict) else {}
+                runtime = payload.get("runtime")
+                votes = payload.get("votes")
                 entry = grouped.setdefault((kind, int(payload["id"])), {
                     "kind": kind, "tmdb_id": int(payload["id"]), "title": title, "record_ids": [], "text": "",
+                    "genres": genres,
+                    # Plateformes d’abonnement uniquement, comme le filtre par défaut de l’application.
+                    "providers": sorted({name for name in providers.get("flatrate") or [] if isinstance(name, str)}),
+                    "year": int(release[:4]) if release[:4].isdigit() else None,
+                    "runtime": runtime if isinstance(runtime, int) and runtime > 0 else None,
+                    "votes": votes if isinstance(votes, int) else 0,
+                    "overview": bool(overview.strip()),
+                    "keywords": [word for word in payload.get("keywords") or [] if isinstance(word, str)],
                 })
                 entry["record_ids"].append(record_id)
                 entry["text"] = entry["text"] or text
@@ -288,6 +301,82 @@ def measure(arguments):
         print(f"  {prompt} → {', '.join(index[position]['title'] for position in top)}")
 
 
+EXTRA_PROMPTS = [
+    "Una película de terror de los 80",
+    "Comedia romántica sin drama",
+    "Series de terror",
+    "Un documental sobre el espacio",
+    "Una película de acción de menos de hora y media en Netflix",
+]
+
+
+def prompts(arguments):
+    """Top-5 sans filtres (prompt brut) puis avec les filtres stricts de prompt_filters.py."""
+    sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
+    from catalog import non_latin_title
+    from prompt_filters import fold, parse_prompt, shares_genre
+
+    manifest = json.loads((ARTIFACTS / "manifest.json").read_text())
+    tokenize = load_sentencepiece(manifest["sentencepiece"])
+    session = load_session(manifest["model"], threads=1)
+    embeddings = np.load(ARTIFACTS / "catalog_embeddings.npy")
+    index = json.loads((ARTIFACTS / "catalog_index.json").read_text())
+    metadata = {(row["kind"], row["tmdb_id"]): row for row in catalog_rows(arguments.database)}
+    rows = [metadata.get((item["kind"], item["tmdb_id"])) for item in index]
+    platforms = sorted({name for row in rows if row for name in row["providers"]})
+    titles = [fold(item["title"])[0] for item in index]
+    votes = np.array([row["votes"] if row else 0 for row in rows], dtype=float)
+    # Comme l’application par défaut (foreign=0) : les titres en alphabet non latin sont dans un autre catalogue.
+    visible = np.array([row is not None and not non_latin_title(item["title"]) for row, item in zip(rows, index)])
+    # Sans résumé, le vecteur ne contient que le titre et les genres : il ressemble à tout prompt qui cite ces genres.
+    described = np.array([row is not None and row["overview"] for row in rows])
+
+    def label(position):
+        row = rows[position]
+        return f"{index[position]['title']} ({'P' if row['kind'] == 'movies' else 'S'} {row['year'] or '?'})"
+
+    for prompt in TEST_PROMPTS + EXTRA_PROMPTS:
+        filters = parse_prompt(prompt, platforms)
+        notes = list(filters.notes)
+        before = np.argsort(-(embeddings @ encode(session, tokenize, [prompt])[0]), kind="stable")[:5]
+        mask = np.array([row is not None and filters.matches(
+            row["kind"], row["genres"], row["providers"], row["year"], row["runtime"],
+            keywords=row["keywords"]) for row in rows]) & visible
+        if filters.reference:
+            found = [position for position, title in enumerate(titles) if title == fold(filters.reference)[0]]
+            if found:
+                reference = max(found, key=lambda position: votes[position])
+                scores, order = embeddings @ embeddings[reference], f"parecido a {label(reference)}"
+                mask[reference] = False
+                mask &= described
+                # Le résumé de Scary Movie parle d’un tueur : sans ce garde-fou, le modèle propose des drames criminels.
+                base = rows[reference]
+                mask &= np.array([row is not None and shares_genre(base["kind"], base["genres"], row["kind"], row["genres"])
+                                  for row in rows])
+                # Les suites ne se reconnaissent qu’au titre (le modèle compare des résumés); l’utilisateur
+                # connaît déjà la saga qu’il cite, donc on les écarte.
+                saga = re.compile(r"(?<!\w)" + re.escape(titles[reference]) + r"(?!\w)")
+                mask &= np.array([not saga.search(title) for title in titles])
+            else:
+                scores, order = votes, "—"
+                mask[:] = False
+                notes.append(f"No encontré «{filters.reference}» en el catálogo.")
+        elif filters.free_text:
+            scores, order = embeddings @ encode(session, tokenize, [filters.query])[0], f"parecido con «{filters.query}»"
+            mask &= described
+        else:
+            scores, order = votes, "más votados"
+        candidates = np.flatnonzero(mask)
+        after = candidates[np.argsort(-scores[candidates], kind="stable")[:5]]
+        print(f"\n» {prompt}")
+        print(f"  Entendí : {' | '.join(filters.describe()) or '(nada)'}")
+        for note in notes:
+            print(f"  ⚠ {note}")
+        print(f"  Antes   : {' · '.join(label(position) for position in before)}")
+        print(f"  Después : {len(candidates)} candidatos, orden: {order}")
+        print(f"            {' · '.join(label(position) for position in after) or '(ningún título)'}")
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     commands = parser.add_subparsers(dest="command", required=True)
@@ -297,8 +386,10 @@ def main():
     measure_parser = commands.add_parser("measure")
     measure_parser.add_argument("--float16", action="store_true", help="garder les embeddings en float16")
     measure_parser.add_argument("--tokenizer", choices=["sentencepiece", "tokenizers"], default="sentencepiece")
+    prompts_parser = commands.add_parser("prompts")
+    prompts_parser.add_argument("--database", type=Path, default=Path(__file__).resolve().parents[1] / "catalog.db")
     arguments = parser.parse_args()
-    export(arguments) if arguments.command == "export" else measure(arguments)
+    {"export": export, "measure": measure, "prompts": prompts}[arguments.command](arguments)
 
 
 if __name__ == "__main__":
