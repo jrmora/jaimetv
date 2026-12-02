@@ -17,6 +17,10 @@ python -m pip install -r requirements.txt
 
 SQLite viene incluido en Python. Se usan requests, pandas y Flask.
 
+**Pick film with AI** necesita además `onnxruntime` y `sentencepiece`, incluidos en
+`requirements.txt`. `onnxruntime` todavía no existe para Python 3.15: con esa versión
+la aplicación funciona igual, pero sin la IA, y lo indica en Administración → IA.
+
 La consulta experimental de fichas técnicas individuales del proveedor y su
 diagnóstico JSON se han retirado. Al abrir la base de datos se elimina su
 tabla auxiliar, sin afectar al catálogo, TMDB ni las preferencias personales.
@@ -841,6 +845,78 @@ El servidor de desarrollo Flask escucha **solo en 127.0.0.1**, sin depurador;
 no lo expongas públicamente sin HTTPS y autenticación.
 La sincronización es explícita desde consola o el botón web y no hay reproducción de contenido.
 
+## Pick film with AI
+
+La página **Pick film with AI** (`/pick`, en la barra superior) tiene un único campo.
+Si escribes un nombre corto sin nada más (*Matrix*, *Tom Hanks*), hace la búsqueda
+clásica por título, actor o director en películas y series. Si describes lo que te
+apetece (*Una comedia de los 90 de menos de hora y media en Netflix*, *Algo parecido a
+Shrek*), responde la IA. Un enlace permite cambiar de modo, y si la búsqueda clásica
+no encuentra nada, contesta la IA.
+
+Con la IA, la página muestra lo que entendió («Entendí: Tipo: películas · Género:
+comedia · Año: 1990–1999…»), el orden usado y los avisos, y después las tarjetas
+habituales, 20 por página, con la etiqueta Película o Serie:
+
+- **Filtros exactos** (`prompt_filters.py`, reglas sin IA): tipo, género o «sin»
+  un género, plataforma de suscripción, año o década, duración (solo películas),
+  «que no he visto» y «parecido a *título*». TMDB no tiene terror ni suspense
+  para series; se usan sus palabras clave.
+- **Orden por parecido**: lo subjetivo («con un ambiente oscuro») se compara con
+  el título, los géneros y la sinopsis TMDB de cada título. «Parecido a *título*»
+  suma además géneros, palabras clave TMDB compartidas y popularidad, exige un
+  género en común y excluye la saga del título. Solo se comparan títulos con
+  sinopsis, como máximo los 100 más cercanos. Si no hay nada subjetivo, se ordena
+  por votos.
+- **Lo que no se puede comprobar** («no muy violento») se avisa y no se tiene en
+  cuenta. Una plataforma o un título que no existen devuelven cero resultados con
+  un aviso, en vez de títulos al azar.
+- No se aplican los filtros personales (títulos bloqueados, contenido infantil) y
+  se ocultan los títulos en alfabetos no latinos, como en el catálogo por defecto.
+
+Todo se calcula en el servidor: la petición no se envía a ningún servicio de IA.
+El modelo es una versión INT8 en ONNX de `paraphrase-multilingual-MiniLM-L12-v2`
+(`semantic.py`). Se descarga una vez desde Hugging Face, con la revisión fijada y
+su huella SHA-256 comprobada, en `models/` (excluido de Git). Se usa el archivo
+adecuado para el procesador: AVX2 en x86_64, ARM en Apple Silicon. Solo se carga
+en memoria con la primera búsqueda que lo necesita.
+
+### Indexación
+
+La IA guarda un vector por título TMDB en la tabla `semantic_vectors` de
+`catalog.db`. **Administración → IA** muestra cuántos títulos están indexados y
+el botón **Indexar títulos**:
+
+- La primera vez descarga el modelo (unos 118 MB) e indexa todo el catálogo.
+  En Oracle, con un solo núcleo, tarda unos 40 minutos; la aplicación sigue
+  funcionando. Cada título se guarda al calcularse: si se detiene o se reinicia
+  la aplicación, al volver a pulsar continúa donde se quedó.
+- Después, cada sincronización y cada lote TMDB indexan solo los títulos nuevos
+  o cambiados. Si la sinopsis TMDB de un título cambia (por ejemplo con «Actualizar
+  TMDB» en su ficha), su vector se recalcula en la siguiente indexación.
+- Mientras indexa no se puede actualizar la aplicación.
+- Sin modelo o sin índice, los filtros exactos siguen funcionando, ordenados por
+  votos, con un aviso.
+
+`/api/semantic/index` (GET estado; `coverage=1` añade el recuento; POST
+`action=start|cancel`) está documentado en `/api/docs`.
+
+### Memoria en Oracle (VM de 1 GiB)
+
+Medido en la VM, con el modelo cargado: la aplicación pasa de ~120 MiB a
+**~350 MiB** (pico ~400 MiB al cargar el modelo) y quedan ~410 MiB disponibles.
+Convertir un prompt en vector tarda ~0,12 s en la VM. El comando `system` de **Administración →
+Terminal** muestra la memoria total, disponible, la swap y la de la aplicación.
+`resources` muestra el pico desde el arranque.
+
+### Laboratorio
+
+`notebooks/recommendation_lab.ipynb` compara TF-IDF, el modelo completo y la
+versión INT8 (kernel «Python 3.14 (JaimeTV ONNX)»).
+`notebooks/onnx_runtime_probe.py` mide un proceso mínimo (`export`, `measure`)
+y compara los resultados de los prompts de prueba con y sin filtros (`prompts`).
+Sus dependencias están en `requirements-lab.txt`.
+
 ## Acceso privado mediante formulario
 
 Para publicar la web, utiliza un proxy HTTPS y un único proceso Gunicorn
@@ -924,7 +1000,7 @@ para desarrollo; no se usa como puerta de despliegue mientras haya aserciones
 antiguas de interfaz pendientes de actualizar.
 No admite cambios locales en el repositorio de despliegue ni archivos privados
 versionados. Conserva `services.json`, configuraciones locales y base de datos.
-Si hay sincronización o lote TMDB activo, rechaza la petición con un mensaje
+Si hay sincronización, lote TMDB o indexación IA activos, rechaza la petición con un mensaje
 para reintentarlo después. Durante la instalación bloquea otras acciones web.
 
 Antes de instalar detiene el servicio y guarda código reemplazado, snapshot SQLite,
