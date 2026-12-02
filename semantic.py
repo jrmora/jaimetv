@@ -51,8 +51,8 @@ class SemanticEncoder:
             raise SemanticUnavailable("La IA no está disponible para este procesador.")
         return [MODELS[self.architecture], TOKENIZER]
 
-    def unavailable_reason(self):
-        """None when the encoder can run, otherwise why not (missing runtime, files or CPU support)."""
+    def installed_reason(self):
+        """None when the runtime and CPU support the encoder (the files may still need downloading)."""
         try:
             self.files()
             import onnxruntime  # noqa: F401
@@ -61,9 +61,14 @@ class SemanticEncoder:
             return str(exc)
         except ImportError:
             return "La IA no está instalada en este servidor (requiere onnxruntime y sentencepiece, Python 3.14 o anterior)."
-        if not self.downloaded():
-            return "Falta descargar el modelo de IA."
         return None
+
+    def unavailable_reason(self):
+        """None when the encoder can run, otherwise why not (missing runtime, files or CPU support)."""
+        reason = self.installed_reason()
+        if reason is None and not self.downloaded():
+            return "Falta descargar el modelo de IA."
+        return reason
 
     def downloaded(self):
         return all((self.directory / name).is_file() for name, _ in self.files())

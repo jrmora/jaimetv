@@ -153,6 +153,14 @@ def search_text(name, payload, people):
     return "\n".join(text(part).casefold() for part in parts if part)
 
 
+def semantic_text(payload):
+    """What the AI reads about a title: TMDB title, genres and synopsis (as in the lab notebook)."""
+    title = payload.get("title") if isinstance(payload.get("title"), str) else ""
+    overview = payload.get("overview") if isinstance(payload.get("overview"), str) else ""
+    genres = [name.strip() for name in payload.get("genres") or [] if isinstance(name, str) and name.strip()]
+    return " ".join(part for part in (title.strip(), " ".join(genres), overview.strip()) if part)
+
+
 def valid_rating_sql(payload):
     return f"""CASE WHEN
             json_type({payload}, '$.rating') IN ('integer', 'real')
@@ -342,6 +350,17 @@ class CatalogStore:
                     record_id TEXT NOT NULL,
                     removed_at TEXT NOT NULL,
                     PRIMARY KEY (kind, record_id)
+                )
+            """)
+            # One vector per TMDB title for "Pick film with AI"; text_hash and model tell when it is stale.
+            db.execute("""
+                CREATE TABLE IF NOT EXISTS semantic_vectors (
+                    kind TEXT NOT NULL,
+                    tmdb_id INTEGER NOT NULL,
+                    model TEXT NOT NULL,
+                    text_hash TEXT NOT NULL,
+                    vector BLOB NOT NULL,
+                    PRIMARY KEY (kind, tmdb_id)
                 )
             """)
             # Derived per-title data so listings and searches avoid per-request Python UDF scans.
@@ -667,6 +686,66 @@ class CatalogStore:
                     AND m.country=? AND m.fingerprint=TITLE_FINGERPRINT(s.raw_json)
             """, (kind, country)).fetchone()
         return {**dict(row), "pending": row["total"] - row["checked"]}
+
+    def semantic_documents(self, country="CA"):
+        """Current text per TMDB title: copies of a title share one vector; a synopsis wins over none."""
+        documents = {}
+        with self.connect() as db:
+            for kind, (table, _, key) in KINDS.items():
+                rows = db.execute(f"""
+                    SELECT m.payload FROM {table} s JOIN tmdb_metadata m
+                        ON m.kind=? AND m.record_id=s.{key} AND m.country=?
+                        AND m.fingerprint=TITLE_FINGERPRINT(s.raw_json)
+                    WHERE json_extract(m.payload, '$.status')='matched'
+                        AND json_type(m.payload, '$.id')='integer' AND json_extract(m.payload, '$.id')>0
+                    ORDER BY s.{key}
+                """, (kind, country))
+                for (payload,) in rows:
+                    metadata = json.loads(payload)
+                    value = semantic_text(metadata)
+                    key_value = (kind, metadata["id"])
+                    has_overview = bool(text(metadata.get("overview")).strip())
+                    if value and (key_value not in documents or (has_overview and not documents[key_value][1])):
+                        documents[key_value] = (value, has_overview)
+        return {key_value: value for key_value, (value, _) in documents.items()}
+
+    def semantic_pending(self, model):
+        """Titles whose vector is missing or stale; vectors of titles gone from the catalog are deleted."""
+        documents = self.semantic_documents()
+        with self.connect() as db:
+            stored = self._semantic_stored(db)
+            gone = [key_value for key_value in stored if key_value not in documents]
+            db.executemany("DELETE FROM semantic_vectors WHERE kind=? AND tmdb_id=?", gone)
+        pending = []
+        for (kind, tmdb_id), value in sorted(documents.items()):
+            digest = hashlib.sha256(value.encode()).hexdigest()
+            if stored.get((kind, tmdb_id)) != (model, digest):
+                pending.append((kind, tmdb_id, value, digest))
+        return pending, len(documents)
+
+    def semantic_coverage(self, model):
+        documents = self.semantic_documents()
+        with self.connect() as db:
+            stored = self._semantic_stored(db)
+        indexed = sum(stored.get(key_value) == (model, hashlib.sha256(value.encode()).hexdigest())
+                      for key_value, value in documents.items())
+        return {"total": len(documents), "indexed": indexed}
+
+    @staticmethod
+    def _semantic_stored(db):
+        return {(row["kind"], row["tmdb_id"]): (row["model"], row["text_hash"])
+                for row in db.execute("SELECT kind, tmdb_id, model, text_hash FROM semantic_vectors")}
+
+    def save_semantic_vector(self, kind, tmdb_id, model, text_hash, vector):
+        with self.connect() as db:
+            db.execute("INSERT OR REPLACE INTO semantic_vectors VALUES (?, ?, ?, ?, ?)",
+                       (kind, tmdb_id, model, text_hash, vector))
+
+    def semantic_vector_count(self, model=None):
+        with self.connect() as db:
+            if model is None:
+                return db.execute("SELECT COUNT(*) FROM semantic_vectors").fetchone()[0]
+            return db.execute("SELECT COUNT(*) FROM semantic_vectors WHERE model=?", (model,)).fetchone()[0]
 
     def tmdb_pending(self, kind, limit, country="CA"):
         table, _, key = KINDS[kind]

@@ -25,6 +25,8 @@ from xtream import CatalogError, XtreamClient
 from tmdb import TMDBClient, TMDBError, TMDBRateLimitError, enrich, fingerprint, recommended_titles
 from provider_logos import provider_icons
 from tmdb_jobs import TMDBBatch
+from semantic import SemanticEncoder, SemanticUnavailable
+from semantic_jobs import SemanticIndexer
 from platforms import ordered_platforms
 from auth import configure_auth
 from updater import read_state, write_state
@@ -79,7 +81,17 @@ def create_app(db_path=None):
     app.config["CATALOG_STORE"] = store
     sync_lock = threading.Lock()
     sync_state = {"status": "idle"}
-    tmdb_batch = TMDBBatch(store, app.logger)
+    semantic_indexer = SemanticIndexer(store, app.logger, SemanticEncoder())
+    app.config["SEMANTIC_INDEXER"] = semantic_indexer
+
+    def index_changes():
+        """After a sync or TMDB batch: encode only new or changed titles, once the index exists."""
+        try:
+            semantic_indexer.start(automatic=True)
+        except Exception:
+            app.logger.exception("No se pudo iniciar la indexación IA automática.")
+
+    tmdb_batch = TMDBBatch(store, app.logger, on_finish=index_changes)
     app.config["TMDB_BATCH"] = tmdb_batch
     update_directory = os.environ.get("IPTV_UPDATE_STATE")
     app.config["UPDATE_ENABLED"] = bool(update_directory and app.config["AUTH_ENABLED"])
@@ -149,7 +161,8 @@ def create_app(db_path=None):
         with update_lock, sync_lock:
             if update_status()["status"] == "running":
                 return jsonify(error="Ya hay una actualización en curso."), 409
-            if sync_state["status"] == "running" or tmdb_batch.status()["status"] == "running":
+            if sync_state["status"] == "running" or tmdb_batch.status()["status"] == "running" \
+                    or semantic_indexer.status()["status"] == "running":
                 return jsonify(error="Espera a que terminen los procesos en curso antes de actualizar."), 409
             directory = Path(update_directory)
             try:
@@ -220,6 +233,33 @@ def create_app(db_path=None):
         with sync_lock:
             sync_state.clear()
             sync_state.update(result)
+        if result["status"] == "completed":
+            index_changes()
+
+    @app.route("/api/semantic/index", methods=["GET", "POST"])
+    def semantic_index_job():
+        encoder = semantic_indexer.encoder
+        if request.method == "GET":
+            state = {**semantic_indexer.status(), "reason": encoder.unavailable_reason(),
+                     "installed": encoder.installed_reason() is None}
+            if request.args.get("coverage") == "1":
+                try:
+                    state["coverage"] = store.semantic_coverage(encoder.model_id)
+                except SemanticUnavailable:
+                    state["coverage"] = None
+            return jsonify(state)
+        check_sync_csrf()
+        action = request.form.get("action", "start")
+        if action == "cancel":
+            return jsonify(semantic_indexer.cancel())
+        if action != "start":
+            abort(400, description="Acción de indexación inválida.")
+        reason = encoder.installed_reason()
+        if reason:
+            return jsonify(error=reason), 503
+        if not semantic_indexer.start():
+            return jsonify(error="Ya hay una indexación en curso."), 409
+        return jsonify(status="running"), 202
 
     @app.route("/api/sync", methods=["GET", "POST"])
     def catalog_sync():

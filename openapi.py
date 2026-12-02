@@ -90,6 +90,7 @@ def build_openapi_spec(server_url="/"):
             {"name": "Catálogo"},
             {"name": "Sincronización"},
             {"name": "TMDB"},
+            {"name": "IA"},
             {"name": "Actualización"},
         ],
         "paths": {
@@ -131,6 +132,24 @@ def build_openapi_spec(server_url="/"):
                         "limit": {"type": "integer", "minimum": 1, "maximum": 500, "default": 50},
                     }),
                     "responses": _responses((202, "Trabajo iniciado"), (400, "Parámetros inválidos"), (409, "Ya hay un proceso en curso"), (401, "Sesión requerida")),
+                },
+            },
+            "/api/semantic/index": {
+                "get": {
+                    "tags": ["IA"],
+                    "summary": "Consultar la indexación de Pick film with AI",
+                    "description": "Estado del trabajo y motivo si la IA no está disponible; `coverage=1` añade los títulos indexados.",
+                    "parameters": [_query("coverage", "Incluir la cobertura del índice (más lento).", enum=["1"])],
+                    "responses": _responses((200, "Estado actual"), (401, "Sesión requerida")),
+                },
+                "post": {
+                    "tags": ["IA"],
+                    "summary": "Iniciar o cancelar la indexación",
+                    "description": "La primera ejecución descarga el modelo e indexa todo el catálogo; las siguientes, solo los cambios.",
+                    "requestBody": _form_body({
+                        "action": {"type": "string", "enum": ["start", "cancel"], "default": "start"},
+                    }),
+                    "responses": _responses((202, "Trabajo iniciado"), (400, "Acción inválida"), (409, "Ya hay una indexación en curso"), (503, "IA no instalada en el servidor"), (401, "Sesión requerida")),
                 },
             },
             "/api/tmdb/{kind}/{record_id}": {

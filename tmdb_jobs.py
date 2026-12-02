@@ -6,9 +6,10 @@ from tmdb import COUNTRY, TMDBClient, TMDBError, enrich
 class TMDBBatch:
     """One cancellable, sequential TMDB job for the local server."""
 
-    def __init__(self, store, logger):
+    def __init__(self, store, logger, on_finish=None):
         self.store = store
         self.logger = logger
+        self.on_finish = on_finish
         self.lock = threading.Lock()
         self.cancelled = threading.Event()
         self.state = {"status": "idle"}
@@ -48,6 +49,14 @@ class TMDBBatch:
             self.state.update(values)
 
     def run(self, kind, limit, client_factory):
+        try:
+            self._run(kind, limit, client_factory)
+        finally:
+            # Saved matches are kept even when the batch is cancelled or fails.
+            if self.on_finish:
+                self.on_finish()
+
+    def _run(self, kind, limit, client_factory):
         try:
             client = client_factory()
             directories = {}
