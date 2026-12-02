@@ -155,11 +155,17 @@ def genre_concepts(kind, genres):
     return {concept for concept in GENRES if names & {name.casefold() for name in genre_names(concept, kind)}}
 
 
-def shares_genre(reference_kind, reference_genres, kind, genres):
-    """Whether a title can be "similar to" a reference: one genre in common, drama only if it is all there is."""
-    reference = genre_concepts(reference_kind, reference_genres)
+def reference_concepts(kind, genres):
+    """Genres a "similar to" result must share with the reference: drama only if it is all there is."""
+    reference = genre_concepts(kind, genres)
     if len(reference) > 1:
         reference.discard("drama")
+    return reference
+
+
+def shares_genre(reference_kind, reference_genres, kind, genres):
+    """Whether a title can be "similar to" a reference (see reference_concepts)."""
+    reference = reference_concepts(reference_kind, reference_genres)
     return not reference or bool(reference & genre_concepts(kind, genres))
 
 

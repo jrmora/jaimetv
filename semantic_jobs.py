@@ -12,10 +12,11 @@ class SemanticIndexer:
     sync and TMDB batch calls start(automatic=True), which only encodes new or changed titles.
     """
 
-    def __init__(self, store, logger, encoder):
+    def __init__(self, store, logger, encoder, on_finish=None):
         self.store = store
         self.logger = logger
         self.encoder = encoder
+        self.on_finish = on_finish
         self.lock = threading.Lock()
         self.cancelled = threading.Event()
         self.state = {"status": "idle"}
@@ -52,6 +53,13 @@ class SemanticIndexer:
             self.state.update(values)
 
     def run(self):
+        try:
+            self._run()
+        finally:
+            if self.on_finish:
+                self.on_finish()
+
+    def _run(self):
         try:
             reason = self.encoder.installed_reason()
             if reason:

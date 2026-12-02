@@ -687,27 +687,63 @@ class CatalogStore:
             """, (kind, country)).fetchone()
         return {**dict(row), "pending": row["total"] - row["checked"]}
 
-    def semantic_documents(self, country="CA"):
-        """Current text per TMDB title: copies of a title share one vector; a synopsis wins over none."""
-        documents = {}
+    def semantic_titles(self, country="CA"):
+        """One entry per TMDB title with what Pick film with AI filters and ranks on.
+
+        Copies of a title share an entry; the text comes from a copy with a synopsis when there is one.
+        A title is `latin` when any copy has a Latin local name, like the default catalog view.
+        """
+        titles = {}
         with self.connect() as db:
             for kind, (table, _, key) in KINDS.items():
                 rows = db.execute(f"""
-                    SELECT m.payload FROM {table} s JOIN tmdb_metadata m
+                    SELECT s.{key} AS record_id, s.name, m.payload FROM {table} s JOIN tmdb_metadata m
                         ON m.kind=? AND m.record_id=s.{key} AND m.country=?
                         AND m.fingerprint=TITLE_FINGERPRINT(s.raw_json)
                     WHERE json_extract(m.payload, '$.status')='matched'
                         AND json_type(m.payload, '$.id')='integer' AND json_extract(m.payload, '$.id')>0
                     ORDER BY s.{key}
                 """, (kind, country))
-                for (payload,) in rows:
-                    metadata = json.loads(payload)
+                for row in rows:
+                    metadata = json.loads(row["payload"])
                     value = semantic_text(metadata)
-                    key_value = (kind, metadata["id"])
+                    if not value:
+                        continue
                     has_overview = bool(text(metadata.get("overview")).strip())
-                    if value and (key_value not in documents or (has_overview and not documents[key_value][1])):
-                        documents[key_value] = (value, has_overview)
-        return {key_value: value for key_value, (value, _) in documents.items()}
+                    entry = titles.get((kind, metadata["id"]))
+                    if entry is None or (has_overview and not entry["overview"]):
+                        providers = metadata.get("providers") if isinstance(metadata.get("providers"), dict) else {}
+                        runtime, votes = metadata.get("runtime"), metadata.get("votes")
+                        entry = titles[(kind, metadata["id"])] = {
+                            "kind": kind, "tmdb_id": metadata["id"], "text": value, "overview": has_overview,
+                            "record_ids": entry["record_ids"] if entry else [], "latin": entry["latin"] if entry else False,
+                            "titles": [name for name in (metadata.get("title"), metadata.get("original_title"))
+                                       if isinstance(name, str) and name.strip()],
+                            "genres": [name for name in metadata.get("genres") or [] if isinstance(name, str)],
+                            "keywords": [word for word in metadata.get("keywords") or [] if isinstance(word, str)],
+                            # Subscription platforms, like the catalog's default provider filter.
+                            "providers": sorted({platform_name(name) for name in providers.get("flatrate") or []
+                                                 if isinstance(name, str) and name.strip()}),
+                            "year": release_year(metadata.get("release_date")),
+                            "runtime": runtime if type(runtime) is int and runtime > 0 else None,
+                            "votes": votes if type(votes) is int and votes > 0 else 0,
+                        }
+                    entry["record_ids"].append(row["record_id"])
+                    entry["latin"] = entry["latin"] or not non_latin_title(row["name"])
+        return titles
+
+    def semantic_documents(self, country="CA"):
+        """Current text per TMDB title (see semantic_titles)."""
+        return {key_value: entry["text"] for key_value, entry in self.semantic_titles(country).items()}
+
+    def semantic_vectors(self, model):
+        with self.connect() as db:
+            return {(row["kind"], row["tmdb_id"]): row["vector"] for row in db.execute(
+                "SELECT kind, tmdb_id, vector FROM semantic_vectors WHERE model=?", (model,))}
+
+    def watched_record_ids(self, kind):
+        with self.connect() as db:
+            return {row[0] for row in db.execute(f"SELECT record_id FROM watched_{kind}")}
 
     def semantic_pending(self, model):
         """Titles whose vector is missing or stale; vectors of titles gone from the catalog are deleted."""

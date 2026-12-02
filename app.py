@@ -27,6 +27,7 @@ from provider_logos import provider_icons
 from tmdb_jobs import TMDBBatch
 from semantic import SemanticEncoder, SemanticUnavailable
 from semantic_jobs import SemanticIndexer
+from recommender import Recommender
 from platforms import ordered_platforms
 from auth import configure_auth
 from updater import read_state, write_state
@@ -81,11 +82,15 @@ def create_app(db_path=None):
     app.config["CATALOG_STORE"] = store
     sync_lock = threading.Lock()
     sync_state = {"status": "idle"}
-    semantic_indexer = SemanticIndexer(store, app.logger, SemanticEncoder())
+    encoder = SemanticEncoder()
+    recommender = Recommender(store, encoder)
+    app.config["RECOMMENDER"] = recommender
+    semantic_indexer = SemanticIndexer(store, app.logger, encoder, on_finish=recommender.invalidate)
     app.config["SEMANTIC_INDEXER"] = semantic_indexer
 
     def index_changes():
         """After a sync or TMDB batch: encode only new or changed titles, once the index exists."""
+        recommender.invalidate()
         try:
             semantic_indexer.start(automatic=True)
         except Exception:

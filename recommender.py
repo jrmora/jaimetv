@@ -1,0 +1,173 @@
+"""Pick film with AI: turns a prompt into a ranked list of catalog titles.
+
+Strict constraints come from prompt_filters; the subjective rest is ranked by meaning with the vectors
+of semantic_jobs. Rules validated in notebooks/onnx_runtime_probe.py (`prompts` command):
+titles without a synopsis are not ranked by similarity (their vector only holds title and genres),
+"similar to X" keeps X's genres and leaves out X's own saga, and non-Latin titles stay in their own
+catalog. Personal filters (blocked titles, children's preference) are deliberately not applied.
+"""
+
+import re
+import threading
+import time
+
+import numpy as np
+
+from prompt_filters import KINDS, fold, genre_concepts, parse_prompt, reference_concepts
+from semantic import DIMENSIONS, SemanticUnavailable
+
+PAGE_SIZE = 20
+# Beyond the closest titles, similarity no longer means much; strict-filter lists are not capped.
+SIMILAR_LIMIT = 100
+REQUEST_WORDS = set("""quiero quisiera busco buscando dame recomiendame recomienda recomiendas sugiereme sugiere
+muestrame ensename algo alguna algun alguno ver mirar""".split())
+
+
+def looks_like_title(prompt, filters):
+    """A short name with nothing the AI understands (Matrix, Tom Hanks) goes to the classic search."""
+    if (filters.kinds != KINDS or filters.genres or filters.excluded_genres or filters.providers
+            or filters.unknown_providers or filters.reference or filters.unseen or filters.notes
+            or any(value is not None for value in (filters.year_min, filters.year_max,
+                                                    filters.runtime_min, filters.runtime_max))):
+        return False
+    words = re.findall(r"\w+", fold(prompt)[0])
+    return 0 < len(words) <= 5 and not REQUEST_WORDS & set(words)
+
+
+class Catalog:
+    """In-memory copy of what ranking needs: one row per TMDB title, vectors aligned with `titles`."""
+
+    def __init__(self, titles, vectors):
+        self.titles = list(titles.values())
+        self.positions = {(entry["kind"], entry["tmdb_id"]): index for index, entry in enumerate(self.titles)}
+        self.matrix = np.zeros((len(self.titles), DIMENSIONS), dtype=np.float32)
+        self.indexed = np.zeros(len(self.titles), dtype=bool)
+        for key_value, blob in vectors.items():
+            index = self.positions.get(key_value)
+            if index is not None and len(blob) == DIMENSIONS * 4:
+                self.matrix[index] = np.frombuffer(blob, dtype=np.float32)
+                self.indexed[index] = True
+        self.latin = np.array([entry["latin"] for entry in self.titles], dtype=bool)
+        self.described = np.array([entry["overview"] for entry in self.titles], dtype=bool)
+        self.votes = np.array([entry["votes"] for entry in self.titles], dtype=float)
+        self.names = [[fold(name)[0] for name in entry["titles"]] for entry in self.titles]
+        self.concepts = [genre_concepts(entry["kind"], entry["genres"]) for entry in self.titles]
+        self.platforms = sorted({name for entry in self.titles for name in entry["providers"]})
+        self.records = {(entry["kind"], record_id): index
+                        for index, entry in enumerate(self.titles) for record_id in entry["record_ids"]}
+
+
+class Recommender:
+    def __init__(self, store, encoder, max_age=900):
+        self.store = store
+        self.encoder = encoder
+        self.max_age = max_age
+        self.lock = threading.Lock()
+        self.load_lock = threading.Lock()
+        self.catalog = None
+        self.loaded_at = 0.0
+        self.generation = 0
+        self.loaded_generation = 0
+        self.refreshing = False
+
+    def invalidate(self):
+        with self.lock:
+            self.generation += 1
+
+    def snapshot(self):
+        """Current in-memory catalog. Loading takes seconds on the VM, so once there is one, a stale copy
+        keeps answering while a background thread reloads it; only the very first request waits."""
+        with self.lock:
+            catalog = self.catalog
+            stale = self.loaded_generation != self.generation or time.monotonic() - self.loaded_at > self.max_age
+            if catalog is not None and stale and not self.refreshing:
+                self.refreshing = True
+                threading.Thread(target=self._refresh, name="recommender-refresh", daemon=True).start()
+        return catalog if catalog is not None else self._refresh()
+
+    def _refresh(self):
+        with self.load_lock:
+            try:
+                with self.lock:
+                    if self.catalog is not None and not self.refreshing:
+                        return self.catalog
+                    generation = self.generation
+                try:
+                    model = self.encoder.model_id
+                except SemanticUnavailable:
+                    model = None
+                vectors = self.store.semantic_vectors(model) if model else {}
+                catalog = Catalog(self.store.semantic_titles(), vectors)
+                with self.lock:
+                    self.catalog, self.loaded_at, self.loaded_generation = catalog, time.monotonic(), generation
+                return catalog
+            finally:
+                with self.lock:
+                    self.refreshing = False
+
+    def parse(self, prompt):
+        return parse_prompt(prompt, self.snapshot().platforms)
+
+    def recommend(self, prompt, page=1):
+        catalog = self.snapshot()
+        filters = parse_prompt(prompt, catalog.platforms)
+        notes = list(filters.notes)
+        watched = set()
+        if filters.unseen:
+            for kind in KINDS:
+                watched.update(catalog.records.get((kind, record_id)) for record_id in self.store.watched_record_ids(kind))
+        mask = catalog.latin & np.array([
+            filters.matches(entry["kind"], entry["genres"], entry["providers"], entry["year"], entry["runtime"],
+                            watched=index in watched, keywords=entry["keywords"])
+            for index, entry in enumerate(catalog.titles)], dtype=bool)
+
+        order, reference, scores = "votes", None, catalog.votes
+        wants_similarity = bool(filters.reference or filters.free_text)
+        reason = self.encoder.unavailable_reason() if wants_similarity else None
+        if wants_similarity and not reason and not catalog.indexed.any():
+            reason = "El índice de IA todavía no existe."
+        if filters.reference:
+            wanted = fold(filters.reference)[0]
+            found = [index for index, names in enumerate(catalog.names) if wanted in names]
+            if not found:
+                notes.append(f"No encontré «{filters.reference}» en el catálogo.")
+                mask[:] = False
+            else:
+                position = max(found, key=lambda index: catalog.votes[index])
+                reference = catalog.titles[position]
+                saga = re.compile("|".join(r"(?<!\w)" + re.escape(name) + r"(?!\w)" for name in catalog.names[position]))
+                genres = reference_concepts(reference["kind"], reference["genres"])
+                mask &= np.array([
+                    (not genres or bool(genres & concepts)) and not any(saga.search(name) for name in names)
+                    for names, concepts in zip(catalog.names, catalog.concepts)], dtype=bool)
+                if not reason and catalog.indexed[position]:
+                    order, scores = "similar", catalog.matrix @ catalog.matrix[position]
+                elif not reason:
+                    reason = "Ese título todavía no está indexado."
+        elif filters.free_text and not reason:
+            order, scores = "similar", catalog.matrix @ self.encoder.encode(filters.query)
+        if reason and wants_similarity:
+            notes.append(f"{reason} Se muestran los más votados que cumplen lo demás.")
+        if order == "similar":
+            mask &= catalog.described & catalog.indexed
+            missing = int((~catalog.indexed).sum())
+            if missing:
+                notes.append(f"Hay {missing} títulos sin indexar todavía; no se comparan por parecido.")
+
+        candidates = np.flatnonzero(mask)
+        ranked = candidates[np.argsort(-scores[candidates], kind="stable")]
+        if order == "similar":
+            ranked = ranked[:SIMILAR_LIMIT]
+        pages = max(1, -(-len(ranked) // PAGE_SIZE))
+        page = min(max(1, page), pages)
+        items = []
+        for index in ranked[(page - 1) * PAGE_SIZE:page * PAGE_SIZE]:
+            entry = catalog.titles[index]
+            items.append({"kind": entry["kind"], "tmdb_id": entry["tmdb_id"], "record_id": entry["record_ids"][0],
+                          "title": entry["titles"][0] if entry["titles"] else "", "score": float(scores[index])})
+        return {
+            "filters": filters, "understood": filters.describe(), "notes": notes, "order": order,
+            "reference": reference and {"kind": reference["kind"], "record_id": reference["record_ids"][0],
+                                        "title": reference["titles"][0]},
+            "items": items, "total": len(ranked), "page": page, "pages": pages,
+        }
