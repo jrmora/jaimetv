@@ -16,10 +16,19 @@ from urllib.parse import urlencode
 import requests
 
 from catalog import fingerprint, youtube_trailer_url, record_timing
+from i18n import N_, Message
 
 
 COUNTRY = "CA"
 CONFIG_PATH = Path(__file__).resolve().with_name("tmdb.local.json")
+# TMDB genre names (es-ES, movies and series) as stored in the catalog, translated where they are shown.
+TMDB_GENRE_NAMES = (
+    N_("Acción"), N_("Animación"), N_("Aventura"), N_("Bélica"), N_("Ciencia ficción"), N_("Comedia"),
+    N_("Crimen"), N_("Documental"), N_("Drama"), N_("Familia"), N_("Fantasía"), N_("Historia"),
+    N_("Misterio"), N_("Música"), N_("Película de TV"), N_("Romance"), N_("Suspense"), N_("Terror"),
+    N_("Western"), N_("Action & Adventure"), N_("Kids"), N_("News"), N_("Reality"), N_("Sci-Fi & Fantasy"),
+    N_("Soap"), N_("Talk"), N_("War & Politics"),
+)
 
 
 class TMDBError(Exception):
@@ -29,7 +38,10 @@ class TMDBError(Exception):
 class TMDBRateLimitError(TMDBError):
     def __init__(self, seconds):
         self.retry_after = max(1, math.ceil(seconds))
-        super().__init__(f"TMDB limitado (HTTP 429). Espera al menos {self.retry_after} segundos antes de volver a consultar.")
+        super().__init__(Message(
+            N_("TMDB limitado (HTTP 429). Espera al menos {seconds} segundos antes de volver a consultar."),
+            seconds=self.retry_after,
+        ))
 
 
 def retry_after_seconds(value):
@@ -83,13 +95,13 @@ REQUEST_GATE = TMDBRequestGate()
 def recommended_titles(store, kind, record_id, client_factory=None):
     record = store.detail(kind, record_id)
     if record is None:
-        raise TMDBError("El título ya no está en el catálogo.")
+        raise TMDBError(N_("El título ya no está en el catálogo."))
     metadata = store.tmdb_cached(kind, record_id, COUNTRY, fingerprint(record["data"]))
     if not metadata or metadata.get("status") != "matched":
         return []
     tmdb_id = metadata.get("id")
     if type(tmdb_id) is not int or tmdb_id <= 0:
-        raise TMDBError("La asociación TMDB no tiene un identificador válido.")
+        raise TMDBError(N_("La asociación TMDB no tiene un identificador válido."))
     now = time.time()
     ids = store.cached_recommendations(kind, tmdb_id, now - 7 * 86400)
     if ids is None:
@@ -139,16 +151,16 @@ class TMDBClient:
         try:
             config = json.loads(Path(config_path).read_text(encoding="utf-8"))
         except (OSError, ValueError) as exc:
-            raise TMDBError("No se pudo leer tmdb.local.json. Revisa su formato y permisos.") from exc
+            raise TMDBError(N_("No se pudo leer tmdb.local.json. Revisa su formato y permisos.")) from exc
         if not isinstance(config, dict):
-            raise TMDBError("La configuración de TMDB debe ser un objeto JSON.")
+            raise TMDBError(N_("La configuración de TMDB debe ser un objeto JSON."))
         self.token = config.get("read_access_token", "")
         self.key = config.get("api_key", "")
         if not isinstance(self.token, str) or not isinstance(self.key, str):
-            raise TMDBError("Las credenciales de TMDB deben ser texto.")
+            raise TMDBError(N_("Las credenciales de TMDB deben ser texto."))
         self.token, self.key = self.token.strip(), self.key.strip()
         if not self.token and not self.key:
-            raise TMDBError("Completa las credenciales en tmdb.local.json.")
+            raise TMDBError(N_("Completa las credenciales en tmdb.local.json."))
 
     def get(self, path, params=None):
         waiting = time.perf_counter()
@@ -172,20 +184,21 @@ class TMDBClient:
             response = requests.get(url, params=params, headers=headers, timeout=(10, 25), allow_redirects=False)
         except requests.exceptions.SSLError:
             if sys.platform != "darwin":
-                raise TMDBError("Error de certificados TLS de TMDB. Configura un almacén de certificados válido.") from None
+                raise TMDBError(N_("Error de certificados TLS de TMDB. Configura un almacén de certificados válido.")) from None
             return self._macos_get(url, params, headers)
         except requests.RequestException:
-            raise TMDBError("No se pudo conectar con TMDB. Vuelve a intentarlo.") from None
+            raise TMDBError(N_("No se pudo conectar con TMDB. Vuelve a intentarlo.")) from None
         if response.status_code == 429:
             REQUEST_GATE.throttle(response.headers.get("Retry-After"))
         if response.status_code != 200:
-            raise TMDBError(f"TMDB devolvió HTTP {response.status_code}. Revisa las credenciales o inténtalo más tarde.")
+            raise TMDBError(Message(N_("TMDB devolvió HTTP {status}. Revisa las credenciales o inténtalo más tarde."),
+                                     status=response.status_code))
         try:
             data = response.json()
         except ValueError:
-            raise TMDBError("TMDB devolvió una respuesta JSON inválida.") from None
+            raise TMDBError(N_("TMDB devolvió una respuesta JSON inválida.")) from None
         if not isinstance(data, dict):
-            raise TMDBError("TMDB devolvió un formato inesperado.")
+            raise TMDBError(N_("TMDB devolvió un formato inesperado."))
         return data
 
     def _macos_get(self, url, params, headers):
@@ -206,21 +219,22 @@ class TMDBClient:
                 )
                 response_headers = header_file.read_text(encoding="iso-8859-1") if header_file.exists() else ""
         except (OSError, subprocess.TimeoutExpired):
-            raise TMDBError("No se pudo consultar TMDB con el almacén TLS de macOS.") from None
+            raise TMDBError(N_("No se pudo consultar TMDB con el almacén TLS de macOS.")) from None
         if result.returncode:
-            raise TMDBError("Falló la conexión HTTPS a TMDB con el almacén TLS de macOS.")
+            raise TMDBError(N_("Falló la conexión HTTPS a TMDB con el almacén TLS de macOS."))
         body, _, status = result.stdout.rpartition("\n")
         if status == "429":
             values = re.findall(r"^Retry-After:\s*([^\r\n]*)", response_headers, flags=re.I | re.M)
             REQUEST_GATE.throttle(values[-1] if values else None)
         if status != "200":
-            raise TMDBError(f"TMDB devolvió HTTP {status if status.isdecimal() else 'inválido'}.")
+            raise TMDBError(Message(N_("TMDB devolvió HTTP {status}."), status=status) if status.isdecimal()
+                            else N_("TMDB devolvió HTTP inválido."))
         try:
             data = json.loads(body)
         except ValueError:
-            raise TMDBError("TMDB devolvió una respuesta JSON inválida.") from None
+            raise TMDBError(N_("TMDB devolvió una respuesta JSON inválida.")) from None
         if not isinstance(data, dict):
-            raise TMDBError("TMDB devolvió un formato inesperado.")
+            raise TMDBError(N_("TMDB devolvió un formato inesperado."))
         return data
 
     def recommendations(self, kind, tmdb_id):
@@ -231,7 +245,7 @@ class TMDBClient:
             not isinstance(item, dict) or type(item.get("id")) is not int or item["id"] <= 0
             for item in results
         ):
-            raise TMDBError("TMDB devolvió recomendaciones con un formato inesperado.")
+            raise TMDBError(N_("TMDB devolvió recomendaciones con un formato inesperado."))
         return list(dict.fromkeys(item["id"] for item in results if not item.get("adult")))
 
     def find_titles(self, query, limit=5):
@@ -239,7 +253,7 @@ class TMDBClient:
         data = self.get("search/multi", {"query": str(query)[:200], "language": "es-ES", "include_adult": "false"})
         results = data.get("results")
         if not isinstance(results, list):
-            raise TMDBError("TMDB devolvió una búsqueda con un formato inesperado.")
+            raise TMDBError(N_("TMDB devolvió una búsqueda con un formato inesperado."))
         kinds = {"movie": "movies", "tv": "series"}
         found = [(kinds[item["media_type"]], item["id"], str(item.get("title") or item.get("name") or ""))
                  for item in results if isinstance(item, dict) and item.get("media_type") in kinds
@@ -296,7 +310,7 @@ class TMDBClient:
             response = self.get(f"{media}/{tmdb_id}/videos")
             videos = response.get("results")
             if not isinstance(videos, list):
-                raise TMDBError("TMDB devolvió una lista de vídeos inválida.")
+                raise TMDBError(N_("TMDB devolvió una lista de vídeos inválida."))
             trailers.extend(v for v in videos if isinstance(v, dict) and v.get("site") == "YouTube"
                             and v.get("type") == "Trailer" and youtube_trailer_url(v.get("key")))
         trailers = [v for v in trailers if trailer_priority(v)[0] < 4]
@@ -353,16 +367,16 @@ def lgbti_keywords(names):
 def enrich(store, kind, record_id, client_factory=TMDBClient, refresh=False, selected=None, manual_id=None):
     record = store.detail(kind, record_id)
     if record is None:
-        raise TMDBError("El registro ya no existe.")
+        raise TMDBError(N_("El registro ya no existe."))
     identity = fingerprint(record["data"])
     cached = store.tmdb_cached(kind, record_id, COUNTRY, identity)
     if manual_id is not None:
         if type(manual_id) is not int or manual_id <= 0 or selected is not None:
-            raise TMDBError("Identificador TMDB manual inválido.")
+            raise TMDBError(N_("Identificador TMDB manual inválido."))
         selected = manual_id
     elif selected is not None:
         if not cached or cached["status"] != "candidates" or selected not in {item["id"] for item in cached["candidates"]}:
-            raise TMDBError("La selección no pertenece a los candidatos actuales. Vuelve a consultar.")
+            raise TMDBError(N_("La selección no pertenece a los candidatos actuales. Vuelve a consultar."))
     elif cached and not refresh:
         return cached
     client = client_factory()

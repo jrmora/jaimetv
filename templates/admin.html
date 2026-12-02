@@ -1,88 +1,88 @@
 {% extends "base.html" %}
-{% block title %}Administración · PickFilm{% endblock %}
-{% block page_heading %}Administración{% endblock %}
+{% block title %}{{ _('Administración') }} · PickFilm{% endblock %}
+{% block page_heading %}{{ _('Administración') }}{% endblock %}
 {% block content %}
 {% macro last_update(key, label) %}
-<p class="text-muted" id="last-update-{{ key }}">{{ label }}:
+<p class="text-muted" id="last-update-{{ key }}">{{ _("{label}:", label=label) }}
   {% if maintenance_dates[key] %}
   <time datetime="{{ maintenance_dates[key] }}">{{ maintenance_dates_display[key] }} · Montreal</time>
-  {% else %}Sin registro de actualización{% endif %}
+  {% else %}{{ _('Sin registro de actualización') }}{% endif %}
 </p>
 {% endmacro %}
-<ul id="admin-tabs" class="nav nav-tabs mb-4" role="tablist" aria-label="Secciones de administración">
-  <li class="nav-item" role="presentation"><button id="admin-tab-application" class="nav-link active" type="button" role="tab" data-tab="application" aria-controls="admin-panel-application" aria-selected="true">Aplicación</button></li>
-  <li class="nav-item" role="presentation"><button id="admin-tab-catalog" class="nav-link" type="button" role="tab" data-tab="catalog" aria-controls="admin-panel-catalog" aria-selected="false" tabindex="-1">Catálogo IPTV</button></li>
+<ul id="admin-tabs" class="nav nav-tabs mb-4" role="tablist" aria-label="{{ _('Secciones de administración') }}">
+  <li class="nav-item" role="presentation"><button id="admin-tab-application" class="nav-link active" type="button" role="tab" data-tab="application" aria-controls="admin-panel-application" aria-selected="true">{{ _('Aplicación') }}</button></li>
+  <li class="nav-item" role="presentation"><button id="admin-tab-catalog" class="nav-link" type="button" role="tab" data-tab="catalog" aria-controls="admin-panel-catalog" aria-selected="false" tabindex="-1">{{ _('Catálogo IPTV') }}</button></li>
   <li class="nav-item" role="presentation"><button id="admin-tab-tmdb" class="nav-link" type="button" role="tab" data-tab="tmdb" aria-controls="admin-panel-tmdb" aria-selected="false" tabindex="-1">TMDB</button></li>
-  <li class="nav-item" role="presentation"><button id="admin-tab-ai" class="nav-link" type="button" role="tab" data-tab="ai" aria-controls="admin-panel-ai" aria-selected="false" tabindex="-1">IA</button></li>
+  <li class="nav-item" role="presentation"><button id="admin-tab-ai" class="nav-link" type="button" role="tab" data-tab="ai" aria-controls="admin-panel-ai" aria-selected="false" tabindex="-1">{{ _('IA') }}</button></li>
   <li class="nav-item" role="presentation"><button id="admin-tab-api" class="nav-link" type="button" role="tab" data-tab="api" aria-controls="admin-panel-api" aria-selected="false" tabindex="-1">API</button></li>
-  <li class="nav-item" role="presentation"><button id="admin-tab-terminal" class="nav-link" type="button" role="tab" data-tab="terminal" aria-controls="admin-panel-terminal" aria-selected="false" tabindex="-1">Terminal</button></li>
+  <li class="nav-item" role="presentation"><button id="admin-tab-terminal" class="nav-link" type="button" role="tab" data-tab="terminal" aria-controls="admin-panel-terminal" aria-selected="false" tabindex="-1">{{ _('Terminal') }}</button></li>
 </ul>
 <div class="tab-content">
 <div id="admin-panel-application" class="tab-pane active" role="tabpanel" aria-labelledby="admin-tab-application">
     <div class="border rounded p-3">
-      <h2 class="h5">Aplicación</h2>
-      {{ last_update('application', 'Última actualización comprobada correctamente') }}
+      <h2 class="h5">{{ _('Aplicación') }}</h2>
+      {{ last_update('application', _('Última actualización comprobada correctamente')) }}
       {% if config.UPDATE_ENABLED %}
       <button id="application-update" type="button" class="btn btn-outline-primary"
-              data-endpoint="{{ url_for('application_update') }}" data-csrf="{{ sync_csrf }}">Actualizar aplicación</button>
+              data-endpoint="{{ url_for('application_update') }}" data-csrf="{{ sync_csrf }}">{{ _('Actualizar aplicación') }}</button>
       <div id="update-status" class="mt-3" role="status" aria-live="polite" hidden></div>
       {% endif %}
     </div>
 </div>
 <div id="admin-panel-catalog" class="tab-pane" role="tabpanel" aria-labelledby="admin-tab-catalog" hidden>
     <div class="border rounded p-3">
-      <h2 class="h5">Catálogo IPTV</h2>
-      {{ last_update('catalog', 'Última sincronización completada') }}
+      <h2 class="h5">{{ _('Catálogo IPTV') }}</h2>
+      {{ last_update('catalog', _('Última sincronización completada')) }}
       <div class="d-flex flex-wrap align-items-center gap-2">
         <button id="catalog-sync" type="button" class="btn btn-outline-primary"
-                data-endpoint="{{ url_for('catalog_sync') }}" data-csrf="{{ sync_csrf }}" hidden>Sincronizar catálogo</button>
+                data-endpoint="{{ url_for('catalog_sync') }}" data-csrf="{{ sync_csrf }}" hidden>{{ _('Sincronizar catálogo') }}</button>
         <form method="post" action="{{ url_for('catalog_backup_download') }}" class="d-inline">
           <input type="hidden" name="csrf" value="{{ sync_csrf }}">
-          <button id="catalog-backup-download" type="submit" class="btn btn-outline-secondary">Descargar copia SQLite</button>
+          <button id="catalog-backup-download" type="submit" class="btn btn-outline-secondary">{{ _('Descargar copia SQLite') }}</button>
         </form>
-        <a class="btn btn-outline-secondary" href="{{ url_for('listing', kind='movies', banned='only', children='all', watched='all') }}">Ver películas bloqueadas</a>
-        <a class="btn btn-outline-secondary" href="{{ url_for('listing', kind='series', banned='only', children='all') }}">Ver series bloqueadas</a>
-        <a class="btn btn-outline-secondary" href="{{ url_for('listing', kind='movies', foreign=1) }}">Otros alfabetos</a>
+        <a class="btn btn-outline-secondary" href="{{ url_for('listing', kind='movies', banned='only', children='all', watched='all') }}">{{ _('Ver películas bloqueadas') }}</a>
+        <a class="btn btn-outline-secondary" href="{{ url_for('listing', kind='series', banned='only', children='all') }}">{{ _('Ver series bloqueadas') }}</a>
+        <a class="btn btn-outline-secondary" href="{{ url_for('listing', kind='movies', foreign=1) }}">{{ _('Otros alfabetos') }}</a>
       </div>
-      <p class="small text-muted mt-2">La copia incluye la base completa; guárdala localmente y no la publiques ni la subas al repositorio.</p>
+      <p class="small text-muted mt-2">{{ _('La copia incluye la base completa; guárdala localmente y no la publiques ni la subas al repositorio.') }}</p>
       <div id="sync-status" class="mt-3" role="status" aria-live="polite" hidden></div>
       {% if sync_summary %}
-      {% set change_labels = [('new', 'Nuevos'), ('updated', 'Actualizados'), ('unavailable', 'Ya no disponibles'), ('restored', 'De nuevo disponibles'), ('removed_excluded', 'Retirados por exclusión'), ('excluded_orphaned', 'Omitidos sin información identificativa'), ('removed_orphaned', 'Huérfanos eliminados')] %}
+      {% set change_labels = [('new', _('Nuevos')), ('updated', _('Actualizados')), ('unavailable', _('Ya no disponibles')), ('restored', _('De nuevo disponibles')), ('removed_excluded', _('Retirados por exclusión')), ('excluded_orphaned', _('Omitidos sin información identificativa')), ('removed_orphaned', _('Huérfanos eliminados'))] %}
       {% set field_names = {
-        'name': 'nombre', 'title': 'título', 'year': 'año', 'rating': 'valoración', 'rating_5based': 'valoración',
-        'stream_icon': 'portada', 'cover': 'portada', 'category_id': 'categoría', 'category_ids': 'categorías',
-        'added': 'fecha de incorporación', 'last_modified': 'última modificación', 'releaseDate': 'estreno',
-        'release_date': 'estreno', 'plot': 'sinopsis', 'cast': 'reparto', 'director': 'dirección', 'genre': 'género',
-        'youtube_trailer': 'tráiler', 'container_extension': 'formato', 'episode_run_time': 'duración',
-        'backdrop_path': 'fondo', 'tmdb': 'TMDB', 'direct_source': 'fuente'
+        'name': _('nombre'), 'title': _('título'), 'year': _('año'), 'rating': _('valoración'), 'rating_5based': _('valoración'),
+        'stream_icon': _('portada'), 'cover': _('portada'), 'category_id': _('categoría'), 'category_ids': _('categorías'),
+        'added': _('fecha de incorporación'), 'last_modified': _('última modificación'), 'releaseDate': _('estreno'),
+        'release_date': _('estreno'), 'plot': _('sinopsis'), 'cast': _('reparto'), 'director': _('dirección'), 'genre': _('género'),
+        'youtube_trailer': _('tráiler'), 'container_extension': _('formato'), 'episode_run_time': _('duración'),
+        'backdrop_path': _('fondo'), 'tmdb': 'TMDB', 'direct_source': _('fuente')
       } %}
       <div id="sync-summary" class="sync-summary mt-3">
-        <h3 class="h6">Cambios de la última sincronización</h3>
+        <h3 class="h6">{{ _('Cambios de la última sincronización') }}</h3>
         {% for catalog_kind in ['movies', 'series'] %}
         {% set report = sync_summary.report.get(catalog_kind, {}) %}
         {% set lists = sync_summary.changes.get(catalog_kind, {}) %}
-        <p class="small fw-semibold mb-1 mt-2">{{ labels[catalog_kind] }}</p>
+        <p class="small fw-semibold mb-1 mt-2">{{ _(labels[catalog_kind]) }}</p>
         {% set ns = namespace(any=false) %}
         {% for change, label in change_labels %}
         {% set count = report.get(change, 0) %}
         {% if count %}
         {% set ns.any = true %}
         <details class="sync-change" data-change="{{ catalog_kind }}-{{ change }}">
-          <summary>{{ label }}: {{ count }}</summary>
+          <summary>{{ _('{label}: {count}', label=label, count=count) }}</summary>
           <ul class="small mb-2">
             {% for item in lists.get(change, []) %}
             <li>
               {% if change in ['removed_excluded', 'excluded_orphaned', 'removed_orphaned'] %}{{ item.name }}
               {% else %}<a href="{{ url_for('detail', kind=catalog_kind, id=item.id) }}">{{ item.name }}</a>{% endif %}
-              {% if item.fields %}<span class="text-muted">— {% for field in item.fields %}{{ field_names.get(field, field.replace('_', ' ')) }}{% if not loop.last %}, {% endif %}{% endfor %}</span>{% endif %}
+              {% if item.fields %}<span class="text-muted">— {% for field in item.fields %}{{ _(field_names[field]) if field in field_names else field.replace('_', ' ') }}{% if not loop.last %}, {% endif %}{% endfor %}</span>{% endif %}
             </li>
             {% endfor %}
-            {% if count > lists.get(change, [])|length %}<li class="text-muted">y {{ count - lists.get(change, [])|length }} más</li>{% endif %}
+            {% if count > lists.get(change, [])|length %}<li class="text-muted">{{ _('y {count} más', count=count - lists.get(change, [])|length) }}</li>{% endif %}
           </ul>
         </details>
         {% endif %}
         {% endfor %}
-        {% if not ns.any %}<p class="small text-muted mb-0">Sin cambios.</p>{% endif %}
+        {% if not ns.any %}<p class="small text-muted mb-0">{{ _('Sin cambios.') }}</p>{% endif %}
         {% endfor %}
       </div>
       {% endif %}
@@ -92,28 +92,28 @@
     <div id="tmdb-admin" class="border rounded p-3"
          data-batch-endpoint="{{ url_for('tmdb_batch_job') }}" data-csrf="{{ sync_csrf }}">
       <h2 class="h5">TMDB</h2>
-      {{ last_update('platforms', 'Última actualización de plataformas de Canadá · ' ~ labels[kind]) }}
-      {{ last_update('tmdb', 'Última consulta guardada · ' ~ labels[kind]) }}
+      {{ last_update('platforms', _('Última actualización de plataformas de Canadá') ~ ' · ' ~ _(labels[kind])) }}
+      {{ last_update('tmdb', _('Última consulta guardada') ~ ' · ' ~ _(labels[kind])) }}
       <div class="d-flex gap-3 mb-3">
         {% for value in ['movies', 'series'] %}
-        <a href="{{ url_for('administration', kind=value) }}#tab-tmdb" {% if kind == value %}aria-current="page" class="fw-bold"{% endif %}>{{ labels[value] }}</a>
+        <a href="{{ url_for('administration', kind=value) }}#tab-tmdb" {% if kind == value %}aria-current="page" class="fw-bold"{% endif %}>{{ _(labels[value]) }}</a>
         {% endfor %}
       </div>
-      <h3 class="h6">Cobertura TMDB</h3>
-      <p><strong>Películas únicas: {{ movie_title_count }}</strong></p>
-      <p><strong>Series únicas: {{ series_title_count }}</strong></p>
-      <p class="small text-muted">La cobertura mide registros/versiones del proveedor, no títulos únicos. Incluye cada catálogo completo, independientemente de los filtros y del catálogo elegido para el lote.</p>
+      <h3 class="h6">{{ _('Cobertura TMDB') }}</h3>
+      <p><strong>{{ _('Películas únicas: {count}', count=movie_title_count) }}</strong></p>
+      <p><strong>{{ _('Series únicas: {count}', count=series_title_count) }}</strong></p>
+      <p class="small text-muted">{{ _('La cobertura mide registros/versiones del proveedor, no títulos únicos. Incluye cada catálogo completo, independientemente de los filtros y del catálogo elegido para el lote.') }}</p>
       <div class="table-responsive">
         <table class="table table-sm align-middle">
-          <caption>Estado de consultas TMDB por catálogo</caption>
-          <thead><tr><th scope="col">Catálogo</th><th scope="col">Total</th><th scope="col">Consultados</th><th scope="col">Asociados</th><th scope="col">Por elegir</th><th scope="col">Sin coincidencia</th><th scope="col">Pendientes</th><th scope="col">Progreso TMDB</th></tr></thead>
+          <caption>{{ _('Estado de consultas TMDB por catálogo') }}</caption>
+          <thead><tr><th scope="col">{{ _('Catálogo') }}</th><th scope="col">{{ _('Total') }}</th><th scope="col">{{ _('Consultados') }}</th><th scope="col">{{ _('Asociados') }}</th><th scope="col">{{ _('Por elegir') }}</th><th scope="col">{{ _('Sin coincidencia') }}</th><th scope="col">{{ _('Pendientes') }}</th><th scope="col">{{ _('Progreso TMDB') }}</th></tr></thead>
           <tbody>
             {% for catalog_kind, counts in coverages.items() %}
             {% set percent = (100 * counts.checked / counts.total)|round(1) if counts.total else 0 %}
-            <tr data-coverage-kind="{{ catalog_kind }}"><th scope="row"><a href="{{ url_for('listing', kind=catalog_kind, children='all', watched='all') }}">{{ labels[catalog_kind] }}</a></th><td>{{ counts.total }}</td><td>{{ counts.checked }}</td><td>{{ counts.matched }}</td><td>{{ counts.candidates }}</td><td>{{ counts.missing }}</td><td>{{ counts.pending }}</td>
+            <tr data-coverage-kind="{{ catalog_kind }}"><th scope="row"><a href="{{ url_for('listing', kind=catalog_kind, children='all', watched='all') }}">{{ _(labels[catalog_kind]) }}</a></th><td>{{ counts.total }}</td><td>{{ counts.checked }}</td><td>{{ counts.matched }}</td><td>{{ counts.candidates }}</td><td>{{ counts.missing }}</td><td>{{ counts.pending }}</td>
               <td>
                 <span>{{ percent }} %</span>
-                <progress class="tmdb-coverage-progress" value="{{ percent }}" max="100" aria-label="{{ labels[catalog_kind] }} consultadas en TMDB" aria-valuenow="{{ percent }}">{{ percent }} %</progress>
+                <progress class="tmdb-coverage-progress" value="{{ percent }}" max="100" aria-label="{{ _('{kind} consultadas en TMDB', kind=_(labels[catalog_kind])) }}" aria-valuenow="{{ percent }}">{{ percent }} %</progress>
               </td>
             </tr>
             {% endfor %}
@@ -122,22 +122,22 @@
       </div>
       <form id="tmdb-batch-controls">
         <fieldset id="tmdb-kind" class="mb-3">
-          <legend class="fs-6">Catálogo</legend>
+          <legend class="fs-6">{{ _('Catálogo') }}</legend>
           <div class="d-flex gap-2">
           {% for value in ['movies', 'series'] %}
           <input type="radio" class="btn-check" name="kind" id="tmdb-kind-{{ value }}" value="{{ value }}" {% if kind == value %}checked{% endif %} required>
-          <label class="btn btn-outline-primary" for="tmdb-kind-{{ value }}">{{ labels[value] }}</label>
+          <label class="btn btn-outline-primary" for="tmdb-kind-{{ value }}">{{ _(labels[value]) }}</label>
           {% endfor %}
           </div>
         </fieldset>
-        <label for="tmdb-batch-limit" class="form-label">Títulos pendientes por lote (1–500)</label>
+        <label for="tmdb-batch-limit" class="form-label">{{ _('Títulos pendientes por lote (1–500)') }}</label>
         <input id="tmdb-batch-limit" type="number" min="1" max="500" value="50" class="form-control mb-3" required>
         <div class="d-flex flex-wrap gap-2">
-          <button id="tmdb-batch-start" type="submit" class="btn btn-outline-primary">Consultar pendientes con TMDB</button>
-          <button id="tmdb-batch-cancel" type="button" class="btn btn-outline-danger" hidden>Detener después de la consulta actual</button>
+          <button id="tmdb-batch-start" type="submit" class="btn btn-outline-primary">{{ _('Consultar pendientes con TMDB') }}</button>
+          <button id="tmdb-batch-cancel" type="button" class="btn btn-outline-danger" hidden>{{ _('Detener después de la consulta actual') }}</button>
         </div>
       </form>
-      <p class="small text-muted mt-2">Cada lote actualiza primero las plataformas de Canadá y después consulta los títulos pendientes del catálogo seleccionado.</p>
+      <p class="small text-muted mt-2">{{ _('Cada lote actualiza primero las plataformas de Canadá y después consulta los títulos pendientes del catálogo seleccionado.') }}</p>
       <p id="tmdb-batch-status" class="mt-3" role="status" aria-live="polite" hidden></p>
     </div>
 </div>
@@ -145,35 +145,35 @@
     <div id="semantic-admin" class="border rounded p-3"
          data-endpoint="{{ url_for('semantic_index_job') }}" data-csrf="{{ sync_csrf }}">
       <h2 class="h5">Pick film with AI</h2>
-      <p>La IA compara el significado de tu petición con el título, los géneros y la sinopsis TMDB de cada título. Para eso guarda un vector por título.</p>
-      <p id="semantic-coverage" class="fw-semibold mb-1">Consultando el índice…</p>
-      <progress id="semantic-progress" class="tmdb-coverage-progress" value="0" max="100" aria-label="Títulos indexados" hidden></progress>
+      <p>{{ _('La IA compara el significado de tu petición con el título, los géneros y la sinopsis TMDB de cada título. Para eso guarda un vector por título.') }}</p>
+      <p id="semantic-coverage" class="fw-semibold mb-1">{{ _('Consultando el índice…') }}</p>
+      <progress id="semantic-progress" class="tmdb-coverage-progress" value="0" max="100" aria-label="{{ _('Títulos indexados') }}" hidden></progress>
       <div class="d-flex flex-wrap gap-2 mt-3">
-        <button id="semantic-start" type="button" class="btn btn-outline-primary" disabled>Indexar títulos</button>
-        <button id="semantic-cancel" type="button" class="btn btn-outline-danger" hidden>Detener después del título actual</button>
+        <button id="semantic-start" type="button" class="btn btn-outline-primary" disabled>{{ _('Indexar títulos') }}</button>
+        <button id="semantic-cancel" type="button" class="btn btn-outline-danger" hidden>{{ _('Detener después del título actual') }}</button>
       </div>
-      <p class="small text-muted mt-2">La primera vez descarga el modelo (unos 118 MB) e indexa todo el catálogo: en Oracle tarda unos 40 minutos y la aplicación sigue funcionando. Después, cada sincronización y cada lote TMDB indexan solo los títulos nuevos o cambiados.</p>
+      <p class="small text-muted mt-2">{{ _('La primera vez descarga el modelo (unos 118 MB) e indexa todo el catálogo: en Oracle tarda unos 40 minutos y la aplicación sigue funcionando. Después, cada sincronización y cada lote TMDB indexan solo los títulos nuevos o cambiados.') }}</p>
       <p id="semantic-status" class="mt-3" role="status" aria-live="polite" hidden></p>
     </div>
 </div>
 <div id="admin-panel-api" class="tab-pane" role="tabpanel" aria-labelledby="admin-tab-api" hidden>
   <div class="border rounded p-3">
     <h2 class="h5">API</h2>
-    <p>Documentación interactiva de las rutas JSON de JaimeTV.</p>
-    <a class="btn btn-outline-secondary" href="{{ url_for('api_docs') }}">Abrir documentación de la API</a>
+    <p>{{ _('Documentación interactiva de las rutas JSON de JaimeTV.') }}</p>
+    <a class="btn btn-outline-secondary" href="{{ url_for('api_docs') }}">{{ _('Abrir documentación de la API') }}</a>
   </div>
 </div>
 <div id="admin-panel-terminal" class="tab-pane" role="tabpanel" aria-labelledby="admin-tab-terminal" hidden>
 <section aria-labelledby="diagnostic-console-heading">
   <div class="border rounded p-3">
-    <h2 class="h5" id="diagnostic-console-heading">Terminal de diagnóstico</h2>
-    <p class="small text-muted">Solo acepta comandos de diagnóstico permitidos; no ejecuta comandos del sistema. requests muestra actividad HTTP resumida, no registros del sistema.</p>
+    <h2 class="h5" id="diagnostic-console-heading">{{ _('Terminal de diagnóstico') }}</h2>
+    <p class="small text-muted">{{ _('Solo acepta comandos de diagnóstico permitidos; no ejecuta comandos del sistema. requests muestra actividad HTTP resumida, no registros del sistema.') }}</p>
     <form id="diagnostic-console" data-endpoint="{{ url_for('admin_console') }}" data-csrf="{{ sync_csrf }}" class="d-flex gap-2">
-      <label class="visually-hidden" for="diagnostic-console-command">Comando</label>
+      <label class="visually-hidden" for="diagnostic-console-command">{{ _('Comando') }}</label>
       <input id="diagnostic-console-command" class="form-control font-monospace" type="text" maxlength="40" autocomplete="off" spellcheck="false" placeholder="help" required>
-      <button class="btn btn-outline-primary" type="submit">Ejecutar</button>
+      <button class="btn btn-outline-primary" type="submit">{{ _('Ejecutar') }}</button>
     </form>
-    <pre id="diagnostic-console-output" class="diagnostic-console-output bg-dark text-light font-monospace p-3 mt-3 rounded overflow-auto" role="log" aria-live="polite">Escribe help para ver los comandos disponibles.</pre>
+    <pre id="diagnostic-console-output" class="diagnostic-console-output bg-dark text-light font-monospace p-3 mt-3 rounded overflow-auto" role="log" aria-live="polite">{{ _('Escribe help para ver los comandos disponibles.') }}</pre>
   </div>
 </section>
 </div>

@@ -4,8 +4,8 @@
 {% block page_heading %}{{ name }}{% endblock %}
 {% block content %}
 {% for kind, result in results.items() %}
-<section class="mb-5" aria-label="{{ labels[kind] }}">
-  <h2 class="h4">{{ labels[kind] }} ({{ result.total }})</h2>
+<section class="mb-5" aria-label="{{ _(labels[kind]) }}">
+  <h2 class="h4">{{ _(labels[kind]) }} ({{ result.total }})</h2>
   {{ pager(result, pagination[kind]) }}
   {{ cards(result, kind, dict(view=view, person=name, **people_pages)) }}
   {{ pager(result, pagination[kind]) }}

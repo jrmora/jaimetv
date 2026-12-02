@@ -15,6 +15,8 @@ from pathlib import Path
 
 import requests
 
+from i18n import N_, Message
+
 REPOSITORY = "sentence-transformers/paraphrase-multilingual-MiniLM-L12-v2"
 REVISION = "e8f8c211226b894fcb81acc59f3b34ba3efd5f42"
 MODELS = {
@@ -30,7 +32,8 @@ DEFAULT_DIRECTORY = Path(__file__).resolve().with_name("models")
 
 
 class SemanticUnavailable(RuntimeError):
-    """The encoder cannot run here; the message is safe to show to the user."""
+    """The encoder cannot run here; the message is safe to show to the user (translate it with
+    xtream.translated where it is shown)."""
 
 
 class SemanticEncoder:
@@ -48,7 +51,7 @@ class SemanticEncoder:
 
     def files(self):
         if self.architecture is None:
-            raise SemanticUnavailable("La IA no está disponible para este procesador.")
+            raise SemanticUnavailable(N_("La IA no está disponible para este procesador."))
         return [MODELS[self.architecture], TOKENIZER]
 
     def installed_reason(self):
@@ -60,14 +63,14 @@ class SemanticEncoder:
         except SemanticUnavailable as exc:
             return str(exc)
         except ImportError:
-            return "La IA no está instalada en este servidor (requiere onnxruntime y sentencepiece, Python 3.14 o anterior)."
+            return N_("La IA no está instalada en este servidor (requiere onnxruntime y sentencepiece, Python 3.14 o anterior).")
         return None
 
     def unavailable_reason(self):
         """None when the encoder can run, otherwise why not (missing runtime, files or CPU support)."""
         reason = self.installed_reason()
         if reason is None and not self.downloaded():
-            return "Falta descargar el modelo de IA."
+            return N_("Falta descargar el modelo de IA.")
         return reason
 
     def downloaded(self):
@@ -92,10 +95,10 @@ class SemanticEncoder:
                             digest.update(chunk)
                             handle.write(chunk)
                 if digest.hexdigest() != expected:
-                    raise SemanticUnavailable(f"El archivo descargado {name} no es el esperado; se descartó.")
+                    raise SemanticUnavailable(Message(N_("El archivo descargado {name} no es el esperado; se descartó."), name=name))
                 os.replace(partial, target)
             except requests.RequestException:
-                raise SemanticUnavailable("No se pudo descargar el modelo de IA. Inténtalo más tarde.") from None
+                raise SemanticUnavailable(N_("No se pudo descargar el modelo de IA. Inténtalo más tarde.")) from None
             finally:
                 partial.unlink(missing_ok=True)
 

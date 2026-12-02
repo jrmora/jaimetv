@@ -27,7 +27,7 @@ function updateChildrenCategories() {
 function setBusy(busy, message = "") {
   cardResults.setAttribute("aria-busy", String(busy));
   if (searchSpinner) searchSpinner.hidden = !busy;
-  if (searchStatus) searchStatus.textContent = busy ? "Buscando…" : message;
+  if (searchStatus) searchStatus.textContent = busy ? tr("Buscando…") : message;
 }
 
 function parameters() {
@@ -51,7 +51,7 @@ async function load(page = 1, scrollToTop = false) {
   try {
     const response = await fetch(`${form.dataset.endpoint}?${params}`, { signal: controller.signal });
     const data = await response.json();
-    if (!response.ok) throw new Error(data.error || `Error HTTP ${response.status}`);
+    if (!response.ok) throw new Error(data.error || tr("Error HTTP {status}", { status: response.status }));
     if (current !== version) return;
     const content = new DOMParser().parseFromString(data.html, "text/html");
     cardResults.replaceChildren(...content.body.childNodes);
@@ -74,11 +74,11 @@ async function load(page = 1, scrollToTop = false) {
       link.href = url;
     }
     history.replaceState(null, "", `${location.pathname}?${params}`);
-    message = data.total === 1 ? "1 resultado" : `${data.total} resultados`;
+    message = data.total === 1 ? tr("1 resultado") : tr("{count} resultados", { count: data.total });
     if (scrollToTop) window.scrollTo({ top: 0, behavior: "instant" });
   } catch (error) {
     if (error.name !== "AbortError" && current === version) {
-      errorBox.textContent = `No se pudo actualizar el catálogo. ${error.message}. Vuelve a intentarlo.`;
+      errorBox.textContent = tr("No se pudo actualizar el catálogo. {error}. Vuelve a intentarlo.", { error: error.message });
       errorBox.hidden = false;
     }
   } finally {
@@ -135,7 +135,7 @@ document.querySelector("#kids-categories")?.addEventListener("change", (event) =
   if (!event.target.matches('input[name="kids_category"]')) return;
   if (!document.querySelectorAll('#kids-categories input[name="kids_category"]:checked').length) {
     event.target.checked = true;
-    if (searchStatus) searchStatus.textContent = "Debe quedar al menos una categoría activa.";
+    if (searchStatus) searchStatus.textContent = tr("Debe quedar al menos una categoría activa.");
     return;
   }
   return load();

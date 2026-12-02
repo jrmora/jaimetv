@@ -6,52 +6,52 @@
 {% block back_navigation %}{% endblock %}
 {% block content %}
 {% set field_labels = {
-  'name': 'Nombre', 'title': 'Título', 'alternative_title': 'Título alternativo', 'year': 'Año', 'premiere': 'Estreno',
-  'plot': 'Sinopsis', 'cast': 'Reparto', 'director': 'Dirección',
-  'genre': 'Género', 'rating': 'Valoración', 'rating_5based': 'Valoración sobre 5',
-  'added': 'Fecha de incorporación', 'modified': 'Última actualización',
-  'last_modified': 'Última actualización', 'release_date': 'Fecha de estreno',
-  'releaseDate': 'Fecha de estreno', 'youtube_trailer': 'Tráiler de YouTube',
-  'episode_run_time': 'Duración por episodio (min)' if kind == 'series' else 'Duración (min)',
-  'category_name': 'Categoría principal', 'category_names': 'Categorías',
-  'stream_type': 'Tipo de contenido', 'direct_source': 'Fuente directa',
-  'custom_sid': 'Identificador personalizado', 'epg_channel_id': 'Identificador de la guía de TV',
-  'tv_archive': 'Archivo de TV disponible', 'tv_archive_duration': 'Días de archivo de TV',
-  'is_adult': 'Contenido para adultos', 'seasons': 'Temporadas'
+  'name': _('Nombre'), 'title': _('Título'), 'alternative_title': _('Título alternativo'), 'year': _('Año'), 'premiere': _('Estreno'),
+  'plot': _('Sinopsis'), 'cast': _('Reparto'), 'director': _('Dirección'),
+  'genre': _('Género'), 'rating': _('Valoración'), 'rating_5based': _('Valoración sobre 5'),
+  'added': _('Fecha de incorporación'), 'modified': _('Última actualización'),
+  'last_modified': _('Última actualización'), 'release_date': _('Fecha de estreno'),
+  'releaseDate': _('Fecha de estreno'), 'youtube_trailer': _('Tráiler de YouTube'),
+  'episode_run_time': _('Duración por episodio (min)') if kind == 'series' else _('Duración (min)'),
+  'category_name': _('Categoría principal'), 'category_names': _('Categorías'),
+  'stream_type': _('Tipo de contenido'), 'direct_source': _('Fuente directa'),
+  'custom_sid': _('Identificador personalizado'), 'epg_channel_id': _('Identificador de la guía de TV'),
+  'tv_archive': _('Archivo de TV disponible'), 'tv_archive_duration': _('Días de archivo de TV'),
+  'is_adult': _('Contenido para adultos'), 'seasons': _('Temporadas')
 } %}
 <div class="detail-layout{% if record.get('version_count', 1) > 1 %} has-versions{% endif %} row g-4 align-items-start">
-  <aside class="col-12 col-md-4 col-lg-3" aria-label="Imágenes del registro">
+  <aside class="col-12 col-md-4 col-lg-3" aria-label="{{ _('Imágenes del registro') }}">
     {% if record.get('version_count', 1) > 1 %}
-    <h2 class="h6">{{ record.version_count }} versiones disponibles</h2>
+    <h2 class="h6">{{ _('{count} versiones disponibles', count=record.version_count) }}</h2>
     <div class="version-posters">
       {% for version in record.versions %}
       <figure class="mb-0{% if version.unavailable %} is-unavailable{% endif %}">
         {% if version.poster_url %}
-        <img src="{{ version.poster_url }}" alt="Portada de {{ version.name }}" class="detail-poster rounded border bg-body-tertiary"
+        <img src="{{ version.poster_url }}" alt="{{ _('Portada de {name}', name=version.name) }}" class="detail-poster rounded border bg-body-tertiary"
              data-error-id="version-error-{{ loop.index }}" loading="lazy" referrerpolicy="no-referrer">
-        <p id="version-error-{{ loop.index }}" class="small text-muted" role="status" hidden>No se pudo cargar la portada.</p>
-        {% else %}<p class="small text-muted">Sin portada</p>{% endif %}
-        <figcaption class="small text-break mt-1">{{ version.name }}{% if version.unavailable %} <span class="badge text-bg-danger">Ya no disponible</span>{% endif %}</figcaption>
+        <p id="version-error-{{ loop.index }}" class="small text-muted" role="status" hidden>{{ _('No se pudo cargar la portada.') }}</p>
+        {% else %}<p class="small text-muted">{{ _('Sin portada') }}</p>{% endif %}
+        <figcaption class="small text-break mt-1">{{ version.name }}{% if version.unavailable %} <span class="badge text-bg-danger">{{ _('Ya no disponible') }}</span>{% endif %}</figcaption>
       </figure>
       {% endfor %}
     </div>
     {% else %}
     {% if image_url %}
-    <img id="detail-poster" src="{{ image_url }}" alt="Portada de {{ record.name }}"
+    <img id="detail-poster" src="{{ image_url }}" alt="{{ _('Portada de {name}', name=record.name) }}"
          data-error-id="poster-error" class="detail-poster rounded border bg-body-tertiary" referrerpolicy="no-referrer">
-    <p id="poster-error" class="alert alert-secondary mt-2" role="status" hidden>No se pudo cargar la imagen.</p>
+    <p id="poster-error" class="alert alert-secondary mt-2" role="status" hidden>{{ _('No se pudo cargar la imagen.') }}</p>
     {% else %}
-    <p class="alert alert-secondary">Este registro no tiene una imagen HTTP(S) válida.</p>
+    <p class="alert alert-secondary">{{ _('Este registro no tiene una imagen HTTP(S) válida.') }}</p>
     {% endif %}
     {% endif %}
   </aside>
-  <section class="col-12 col-md-8 col-lg-9" aria-label="Detalles del registro">
+  <section class="col-12 col-md-8 col-lg-9" aria-label="{{ _('Detalles del registro') }}">
     <header class="d-flex align-items-start justify-content-between gap-3 mb-3">
       <h1 class="text-break mb-0">{{ record.name }}</h1>
-      <a id="back-button" class="btn btn-outline-secondary icon-button flex-shrink-0" href="{{ back_url or url_for('listing', kind='movies') }}" aria-label="Atrás" title="Atrás"><span aria-hidden="true">←</span></a>
+      <a id="back-button" class="btn btn-outline-secondary icon-button flex-shrink-0" href="{{ back_url or url_for('listing', kind='movies') }}" aria-label="{{ _('Atrás') }}" title="{{ _('Atrás') }}"><span aria-hidden="true">←</span></a>
     </header>
     {% if record.get('unavailable') %}
-    <p class="alert alert-danger py-2" role="status">El proveedor ya no ofrece este título. Se conserva en tu catálogo, pero probablemente no se pueda reproducir.</p>
+    <p class="alert alert-danger py-2" role="status">{{ _('El proveedor ya no ofrece este título. Se conserva en tu catálogo, pero probablemente no se pueda reproducir.') }}</p>
     {% endif %}
     <div id="content-labels" aria-live="polite">
       {% with tmdb=content_metadata %}{% include "content_labels.html" %}{% endwith %}
@@ -67,46 +67,46 @@
     {% set kids_saved = get_flashed_messages(category_filter=['kids']) %}
     {% if kids_saved %}<p class="kids-classification alert alert-success mt-3 mb-0" role="status">{{ kids_saved[0] }}</p>{% endif %}
     <details id="kids-classification" class="kids-classification mt-3">
-      <summary class="small text-muted">Clasificación infantil</summary>
+      <summary class="small text-muted">{{ _('Clasificación infantil') }}</summary>
       <form method="post" action="{{ url_for('title_kids_categories', kind=kind, record_id=request.args.get('id'), **filters) }}" class="mt-3">
       <input type="hidden" name="csrf" value="{{ sync_csrf }}">
       <input type="hidden" name="action" value="move">
-      <label class="form-label" for="kids-target">Pasar a contenido infantil</label>
+      <label class="form-label" for="kids-target">{{ _('Pasar a contenido infantil') }}</label>
       <div class="d-flex flex-column flex-sm-row gap-2">
         <select class="form-select" id="kids-target" name="kids_target" required>
-          <option value="">Elige una categoría…</option>
+          <option value="">{{ _('Elige una categoría…') }}</option>
           {% for category in kids_categories %}
-          <option value="{{ category.id }}">{{ category.label }}</option>
+          <option value="{{ category.id }}">{{ _(category.label) }}</option>
           {% endfor %}
         </select>
-        <button class="btn btn-outline-primary flex-shrink-0" type="submit">Pasar a Niños</button>
+        <button class="btn btn-outline-primary flex-shrink-0" type="submit">{{ _('Pasar a Niños') }}</button>
       </div>
-      <p class="small text-muted mt-2 mb-0">Se oculta del catálogo normal salvo al activar «Mostrar contenido infantil». Anime solo aparece al activar su categoría. No se desbloquean títulos bloqueados.</p>
+      <p class="small text-muted mt-2 mb-0">{{ _('Se oculta del catálogo normal salvo al activar «Mostrar contenido infantil». Anime solo aparece al activar su categoría. No se desbloquean títulos bloqueados.') }}</p>
     </form>
     <details id="kids-category-settings" class="mt-3">
-      <summary class="small">Ajustes avanzados de categorías</summary>
-      <p class="small text-muted mt-2">Clasificación automática según la ficha TMDB. Puedes corregirla; un título puede estar en varias categorías. No garantiza que sea apto para todas las edades.</p>
+      <summary class="small">{{ _('Ajustes avanzados de categorías') }}</summary>
+      <p class="small text-muted mt-2">{{ _('Clasificación automática según la ficha TMDB. Puedes corregirla; un título puede estar en varias categorías. No garantiza que sea apto para todas las edades.') }}</p>
       <form method="post" action="{{ url_for('title_kids_categories', kind=kind, record_id=request.args.get('id'), **filters) }}" class="d-flex flex-column gap-2">
         <input type="hidden" name="csrf" value="{{ sync_csrf }}">
         {% for category in kids_categories %}
         <div>
-          <label class="form-label mb-1" for="kids-mode-{{ category.id }}">{{ category.label }}{% if category.enabled %} <span class="badge text-bg-secondary">Incluido</span>{% endif %}</label>
+          <label class="form-label mb-1" for="kids-mode-{{ category.id }}">{{ _(category.label) }}{% if category.enabled %} <span class="badge text-bg-secondary">{{ _('Incluido') }}</span>{% endif %}</label>
           <select class="form-select form-select-sm" id="kids-mode-{{ category.id }}" name="{{ category.id }}">
-            <option value="auto" {% if category.mode == 'auto' %}selected{% endif %}>Automático · {{ 'incluir' if category.automatic else 'no incluir' }}</option>
-            <option value="include" {% if category.mode == 'include' %}selected{% endif %}>Incluir</option>
-            <option value="exclude" {% if category.mode == 'exclude' %}selected{% endif %}>Excluir</option>
+            <option value="auto" {% if category.mode == 'auto' %}selected{% endif %}>{{ _('Automático · incluir') if category.automatic else _('Automático · no incluir') }}</option>
+            <option value="include" {% if category.mode == 'include' %}selected{% endif %}>{{ _('Incluir') }}</option>
+            <option value="exclude" {% if category.mode == 'exclude' %}selected{% endif %}>{{ _('Excluir') }}</option>
           </select>
         </div>
         {% endfor %}
-        <p class="small text-muted mb-0">Incluir añade el título a Niños y lo oculta cuando «Mostrar contenido infantil» está desactivado. Para deshacer el traslado manual, cambia las categorías incluidas a Automático o Excluir; los géneros Familia/Animación siguen contando como infantiles. Anime es exclusivo: sus títulos solo aparecen al seleccionar Anime. Los bloqueos se respetan y las correcciones se comparten entre sus versiones.</p>
-        <button class="btn btn-outline-primary align-self-start" type="submit">Guardar categorías</button>
+        <p class="small text-muted mb-0">{{ _('Incluir añade el título a Niños y lo oculta cuando «Mostrar contenido infantil» está desactivado. Para deshacer el traslado manual, cambia las categorías incluidas a Automático o Excluir; los géneros Familia/Animación siguen contando como infantiles. Anime es exclusivo: sus títulos solo aparecen al seleccionar Anime. Los bloqueos se respetan y las correcciones se comparten entre sus versiones.') }}</p>
+        <button class="btn btn-outline-primary align-self-start" type="submit">{{ _('Guardar categorías') }}</button>
       </form>
     </details>
     </details>
     {% if fields %}
     <details id="provider-metadata" class="provider-metadata border rounded p-3 mt-4"
              {% if kind in ['movies', 'series'] and (content_metadata or {}).get('status') not in ['candidates', 'missing'] %}hidden{% endif %}>
-      <summary>Metadatos del proveedor</summary>
+      <summary>{{ _('Metadatos del proveedor') }}</summary>
       <div class="table-responsive mt-2">
         <table class="table table-sm mb-0">
           <tbody>
@@ -128,51 +128,51 @@
     {% endif %}
     {% if kind in ['movies', 'series'] %}
     <div id="tmdb-section" class="border rounded p-3 my-4" role="region"
-             aria-label="Información de TMDB"
+             aria-label="{{ _('Información de TMDB') }}"
              data-endpoint="{{ url_for('tmdb_enrichment', kind=kind, record_id=request.args.get('id')) }}"
              data-csrf="{{ session.get('tmdb_csrf', '') }}">
-      <h2 class="h4">Información de TMDB</h2>
-      <div id="tmdb-content" aria-live="polite"><p>Consultando TMDB…</p></div>
+      <h2 class="h4">{{ _('Información de TMDB') }}</h2>
+      <div id="tmdb-content" aria-live="polite"><p>{{ _('Consultando TMDB…') }}</p></div>
       <p id="tmdb-error" class="alert alert-warning" role="alert" hidden></p>
-      <button id="tmdb-refresh" class="btn btn-outline-secondary" type="button">Actualizar TMDB</button>
+      <button id="tmdb-refresh" class="btn btn-outline-secondary" type="button">{{ _('Actualizar TMDB') }}</button>
       <details class="mt-3">
-        <summary>Enlazar otra ficha de TMDB</summary>
+        <summary>{{ _('Enlazar otra ficha de TMDB') }}</summary>
         <form id="tmdb-manual" class="mt-2">
           <fieldset id="tmdb-manual-controls">
-            <label for="tmdb-manual-reference" class="form-label">Enlace o ID de {{ 'película' if kind == 'movies' else 'serie' }} en TMDB</label>
+            <label for="tmdb-manual-reference" class="form-label">{{ _('Enlace o ID de película en TMDB') if kind == 'movies' else _('Enlace o ID de serie en TMDB') }}</label>
             <input id="tmdb-manual-reference" name="manual_tmdb" class="form-control" type="text" maxlength="300" required
                    placeholder="https://www.themoviedb.org/{{ 'movie' if kind == 'movies' else 'tv' }}/12345"
                    aria-describedby="tmdb-manual-help">
-            <p id="tmdb-manual-help" class="small text-muted">Úsalo si ningún candidato es correcto. Sustituye la asociación TMDB, sin cambiar los datos del proveedor.</p>
-            <button type="submit" class="btn btn-outline-primary">Enlazar ficha</button>
+            <p id="tmdb-manual-help" class="small text-muted">{{ _('Úsalo si ningún candidato es correcto. Sustituye la asociación TMDB, sin cambiar los datos del proveedor.') }}</p>
+            <button type="submit" class="btn btn-outline-primary">{{ _('Enlazar ficha') }}</button>
           </fieldset>
         </form>
       </details>
-      <noscript><p>Activa JavaScript para consultar la información complementaria.</p></noscript>
+      <noscript><p>{{ _('Activa JavaScript para consultar la información complementaria.') }}</p></noscript>
       <div class="small text-muted mt-3">
-        <h3 class="h6">Créditos y fuentes</h3>
+        <h3 class="h6">{{ _('Créditos y fuentes') }}</h3>
         <a href="https://www.themoviedb.org/" target="_blank" rel="noopener noreferrer"><img src="{{ url_for('static', filename='tmdb-logo.svg') }}" width="100" alt="TMDB"></a>
         <p class="mt-2 mb-1">This product uses the TMDB API but is not endorsed or certified by TMDB.</p>
-        <p class="mb-0">Disponibilidad proporcionada por <a href="https://www.justwatch.com/" target="_blank" rel="noopener noreferrer">JustWatch</a>. Puede estar incompleta o desactualizada.</p>
+        <p class="mb-0">{{ _('Disponibilidad proporcionada por') }} <a href="https://www.justwatch.com/" target="_blank" rel="noopener noreferrer">JustWatch</a>. {{ _('Puede estar incompleta o desactualizada.') }}</p>
       </div>
     </div>
     {% endif %}
     {% for url in backdrop_urls %}
     <figure class="mt-4 mb-0" data-original-backdrop>
-      <img src="{{ url }}" alt="Imagen de fondo {{ loop.index }} de {{ record.name }}"
+      <img src="{{ url }}" alt="{{ _('Imagen de fondo {number} de {name}', number=loop.index, name=record.name) }}"
            data-error-id="backdrop-error-{{ loop.index }}" class="detail-backdrop rounded border bg-body-tertiary"
            referrerpolicy="no-referrer">
-      <p id="backdrop-error-{{ loop.index }}" class="alert alert-secondary mt-2" role="status" hidden>No se pudo cargar la imagen de fondo {{ loop.index }}.</p>
+      <p id="backdrop-error-{{ loop.index }}" class="alert alert-secondary mt-2" role="status" hidden>{{ _('No se pudo cargar la imagen de fondo {number}.', number=loop.index) }}</p>
     </figure>
     {% endfor %}
   </section>
 </div>
-<section id="recommendations" class="mt-4" aria-label="También te podrían gustar"
+<section id="recommendations" class="mt-4" aria-label="{{ _('También te podrían gustar') }}"
          data-endpoint="{{ url_for('tmdb_recommendations', kind=kind, record_id=request.args.get('id')) }}" hidden>
-  <h2 class="h4">También te podrían gustar</h2>
+  <h2 class="h4">{{ _('También te podrían gustar') }}</h2>
   <div id="recommendations-content"></div>
   <p id="recommendations-error" class="alert alert-warning" role="alert" hidden></p>
-  <button id="recommendations-retry" type="button" class="btn btn-outline-secondary" hidden>Reintentar recomendaciones</button>
+  <button id="recommendations-retry" type="button" class="btn btn-outline-secondary" hidden>{{ _('Reintentar recomendaciones') }}</button>
 </section>
 {% endblock %}
 {% block scripts %}

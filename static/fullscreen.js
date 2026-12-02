@@ -9,7 +9,7 @@
 
   function render() {
     const active = Boolean(document.fullscreenElement);
-    const label = active ? "Salir de pantalla completa" : "Pantalla completa";
+    const label = active ? tr("Salir de pantalla completa") : tr("Pantalla completa");
     button.setAttribute("aria-pressed", String(active));
     button.setAttribute("aria-label", label);
     button.title = label;
@@ -29,7 +29,7 @@
         await document.documentElement.requestFullscreen();
       }
     } catch (error) {
-      warning.textContent = `No se pudo cambiar el modo de pantalla completa. ${error.message}`;
+      warning.textContent = tr("No se pudo cambiar el modo de pantalla completa. {error}", { error: error.message });
       warning.hidden = false;
     } finally {
       button.disabled = false;

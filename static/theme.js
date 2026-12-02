@@ -8,7 +8,7 @@
     saved = localStorage.getItem(key);
   } catch (error) {
     console.warn("No se pudo leer la preferencia de tema.", error);
-    storageWarning = "No se puede acceder al almacenamiento del navegador. El tema puede no conservarse al cambiar de página.";
+    storageWarning = tr("No se puede acceder al almacenamiento del navegador. El tema puede no conservarse al cambiar de página.");
   }
 
   const preferred = matchMedia("(prefers-color-scheme: dark)");
@@ -23,7 +23,7 @@
     function update() {
       const dark = document.documentElement.dataset.bsTheme === "dark";
       button.setAttribute("aria-pressed", String(dark));
-      const label = dark ? "Cambiar a claro" : "Cambiar a oscuro";
+      const label = dark ? tr("Cambiar a claro") : tr("Cambiar a oscuro");
       button.setAttribute("aria-label", label);
       button.title = label;
       document.querySelector("#theme-icon").textContent = dark ? "☀" : "☾";
@@ -41,7 +41,7 @@
         storageWarning = "";
       } catch (error) {
         console.warn("No se pudo guardar la preferencia de tema.", error);
-        storageWarning = "El tema se ha cambiado, pero no se pudo guardar. Puede perderse al cambiar de página.";
+        storageWarning = tr("El tema se ha cambiado, pero no se pudo guardar. Puede perderse al cambiar de página.");
       }
       update();
     });

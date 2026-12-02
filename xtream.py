@@ -7,6 +7,8 @@ import requests
 from requests.adapters import HTTPAdapter
 from urllib3.util.retry import Retry
 
+from i18n import N_, Message
+
 
 class CatalogError(Exception):
     """Error operativo seguro para mostrar sin exponer credenciales."""
@@ -24,10 +26,10 @@ CONFIG_PATH = Path(__file__).resolve().parent / "config.local.json"
 class XtreamClient:
     def __init__(self, server_url, username, password):
         if not all(isinstance(value, str) and value.strip() for value in (server_url, username, password)):
-            raise CatalogError(
+            raise CatalogError(N_(
                 "Completa server_url, username y password en config.local.json "
                 "o configura XTREAM_SERVER_URL, XTREAM_USERNAME y XTREAM_PASSWORD."
-            )
+            ))
         try:
             parts = urlsplit(server_url.strip())
             valid = (
@@ -42,7 +44,7 @@ class XtreamClient:
         except ValueError:
             valid = False
         if not valid:
-            raise CatalogError("XTREAM_SERVER_URL debe ser una URL HTTP(S) sin credenciales ni parámetros.")
+            raise CatalogError(N_("XTREAM_SERVER_URL debe ser una URL HTTP(S) sin credenciales ni parámetros."))
         path = parts.path.rstrip("/")
         if path.endswith("/player_api.php"):
             path = path.removesuffix("/player_api.php")
@@ -75,21 +77,21 @@ class XtreamClient:
             except FileNotFoundError:
                 content = None
             except OSError:
-                raise CatalogError("No se pudo leer config.local.json. Revisa los permisos.") from None
+                raise CatalogError(N_("No se pudo leer config.local.json. Revisa los permisos.")) from None
             except UnicodeError:
-                raise CatalogError("config.local.json debe estar codificado en UTF-8.") from None
+                raise CatalogError(N_("config.local.json debe estar codificado en UTF-8.")) from None
             if content is not None:
                 try:
                     config = json.loads(content)
                 except ValueError:
-                    raise CatalogError("config.local.json no contiene JSON válido. Revisa comillas y comas.") from None
+                    raise CatalogError(N_("config.local.json no contiene JSON válido. Revisa comillas y comas.")) from None
                 if not isinstance(config, dict) or any(
                     key not in fields or not isinstance(value, str)
                     for key, value in config.items()
                 ):
-                    raise CatalogError(
+                    raise CatalogError(N_(
                         "config.local.json debe ser un objeto con server_url, username y password como texto."
-                    )
+                    ))
         return cls(**{
             field: os.environ.get(env, config.get(field))
             for field, env in fields.items()
@@ -104,31 +106,31 @@ class XtreamClient:
                 allow_redirects=False,
             ) as response:
                 if response.status_code != 200:
-                    hint = {
-                        429: " Demasiadas peticiones; espera antes de volver a intentarlo.",
-                        503: " Servicio no disponible en el proveedor; espera y vuelve a intentarlo.",
-                    }.get(response.status_code, "")
-                    raise CatalogError(
-                        f"{action}: la API respondió HTTP {response.status_code}.{hint}"
-                    )
+                    template = {
+                        429: N_("{action}: la API respondió HTTP {status}. "
+                                "Demasiadas peticiones; espera antes de volver a intentarlo."),
+                        503: N_("{action}: la API respondió HTTP {status}. "
+                                "Servicio no disponible en el proveedor; espera y vuelve a intentarlo."),
+                    }.get(response.status_code, N_("{action}: la API respondió HTTP {status}."))
+                    raise CatalogError(Message(template, action=action, status=response.status_code))
                 payload = response.json()
         except ValueError:
-            raise CatalogError(f"{action}: la API no devolvió JSON válido.") from None
+            raise CatalogError(Message(N_("{action}: la API no devolvió JSON válido."), action=action)) from None
         except requests.exceptions.SSLError:
-            raise CatalogError(
-                f"{action}: fallo TLS. Comprueba el certificado y el protocolo HTTPS del servidor."
-            ) from None
+            raise CatalogError(Message(
+                N_("{action}: fallo TLS. Comprueba el certificado y el protocolo HTTPS del servidor."), action=action
+            )) from None
         except requests.Timeout:
-            raise CatalogError(
-                f"{action}: tiempo de espera agotado al conectar o leer la respuesta del servidor."
-            ) from None
+            raise CatalogError(Message(
+                N_("{action}: tiempo de espera agotado al conectar o leer la respuesta del servidor."), action=action
+            )) from None
         except requests.RequestException:
             # Los errores de requests pueden incluir la URL con usuario y contraseña.
-            raise CatalogError(f"{action}: fallo de conexión, TLS o tiempo de espera.") from None
+            raise CatalogError(Message(N_("{action}: fallo de conexión, TLS o tiempo de espera."), action=action)) from None
         if not isinstance(payload, list) or any(not isinstance(row, dict) for row in payload):
-            raise CatalogError(
-                f"{action}: se esperaba una lista de objetos; comprueba el acceso y las credenciales."
-            )
+            raise CatalogError(Message(
+                N_("{action}: se esperaba una lista de objetos; comprueba el acceso y las credenciales."), action=action
+            ))
         return payload
 
     def download(self):

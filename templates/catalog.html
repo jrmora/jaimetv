@@ -1,27 +1,27 @@
 {% extends "base.html" %}
-{% block title %}{{ title }} · PickFilm{% endblock %}
-{% block page_heading %}{{ title }}{% endblock %}
+{% block title %}{{ _(title) }} · PickFilm{% endblock %}
+{% block page_heading %}{{ _(title) }}{% endblock %}
 {% block main_class %}catalog-page{% endblock %}
 {% block content %}
 {% if filters.get('banned') == 'only' %}
-<h2 class="h5">{{ 'Series bloqueadas' if kind == 'series' else 'Películas bloqueadas' }}</h2>
+<h2 class="h5">{{ _('Series bloqueadas') if kind == 'series' else _('Películas bloqueadas') }}</h2>
 {% endif %}
 {% if filters.get('watchlist') %}
-<h2 class="h5">Mi lista</h2>
+<h2 class="h5">{{ _('Mi lista') }}</h2>
 <div class="d-flex gap-3 mb-3">
   {% for list_kind, label in labels.items() %}
-  <a href="{{ url_for('listing', kind=list_kind, watchlist=1, children='all', watched='all') }}" {% if kind == list_kind %}aria-current="page"{% endif %}>{{ label }}</a>
+  <a href="{{ url_for('listing', kind=list_kind, watchlist=1, children='all', watched='all') }}" {% if kind == list_kind %}aria-current="page"{% endif %}>{{ _(label) }}</a>
   {% endfor %}
 </div>
 {% endif %}
 <div class="catalog-search mx-auto mb-3">
-  <label for="q" class="visually-hidden">Buscar títulos, actores o directores</label>
+  <label for="q" class="visually-hidden">{{ _('Buscar títulos, actores o directores') }}</label>
   <div class="catalog-search-controls d-flex align-items-center gap-2">
   <div class="input-group input-group-lg">
-    <input id="q" name="q" form="filters" type="search" class="form-control" maxlength="200" value="{{ filters.q }}" placeholder="Busca un título, actor o director…" autocomplete="off">
-    <button class="btn btn-primary search-button" type="submit" form="filters"><span id="search-spinner" class="spinner-border spinner-border-sm" aria-hidden="true" hidden></span><span>Buscar</span></button>
+    <input id="q" name="q" form="filters" type="search" class="form-control" maxlength="200" value="{{ filters.q }}" placeholder="{{ _('Busca un título, actor o director…') }}" autocomplete="off">
+    <button class="btn btn-primary search-button" type="submit" form="filters"><span id="search-spinner" class="spinner-border spinner-border-sm" aria-hidden="true" hidden></span><span>{{ _('Buscar') }}</span></button>
   </div>
-  <button id="filters-toggle" class="btn btn-outline-primary" type="button" aria-label="Filtros y orden" title="Filtros y orden" aria-controls="catalog-filters" aria-expanded="false" hidden>
+  <button id="filters-toggle" class="btn btn-outline-primary" type="button" aria-label="{{ _('Filtros y orden') }}" title="{{ _('Filtros y orden') }}" aria-controls="catalog-filters" aria-expanded="false" hidden>
     <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M4 7h16M4 17h16M9 4v6m6 4v6"/></svg>
   </button>
   </div>
@@ -30,19 +30,19 @@
 {% if kids %}
 <div id="kids-tabs" class="d-flex gap-3 mb-3">
   {% for tab_kind, label in labels.items() %}
-  <a href="{{ url_for('kids_listing', kind=tab_kind, kids_category=filters.get('kids_category')) }}" {% if kind == tab_kind %}aria-current="page"{% endif %}>{{ label }}</a>
+  <a href="{{ url_for('kids_listing', kind=tab_kind, kids_category=filters.get('kids_category')) }}" {% if kind == tab_kind %}aria-current="page"{% endif %}>{{ _(label) }}</a>
   {% endfor %}
 </div>
 {% endif %}
 {% if filters.foreign %}
 <div class="d-flex gap-3 mb-3">
-  <a href="{{ url_for('listing', kind='movies', foreign=1) }}" {% if kind == 'movies' %}aria-current="page"{% endif %}>Películas</a>
-  <a href="{{ url_for('listing', kind='series', foreign=1) }}" {% if kind == 'series' %}aria-current="page"{% endif %}>Series</a>
+  <a href="{{ url_for('listing', kind='movies', foreign=1) }}" {% if kind == 'movies' %}aria-current="page"{% endif %}>{{ _('Películas') }}</a>
+  <a href="{{ url_for('listing', kind='series', foreign=1) }}" {% if kind == 'series' %}aria-current="page"{% endif %}>{{ _('Series') }}</a>
 </div>
 {% endif %}
 <div class="catalog-layout mt-4">
-<details id="catalog-filters" class="catalog-sidebar border rounded bg-body-tertiary p-3" aria-label="Filtros del catálogo" open>
-<summary class="h5 mb-0">Filtros</summary>
+<details id="catalog-filters" class="catalog-sidebar border rounded bg-body-tertiary p-3" aria-label="{{ _('Filtros del catálogo') }}" open>
+<summary class="h5 mb-0">{{ _('Filtros') }}</summary>
 <div class="mt-3">
 <form id="filters" method="get" class="d-flex flex-column gap-3" data-endpoint="{{ url_for('catalog_api', kind=kind) }}">
   <input type="hidden" name="foreign" value="{{ filters.foreign }}">
@@ -53,8 +53,8 @@
   <input type="hidden" name="banned" value="only">
   {% endif %}
   <fieldset>
-    <legend class="fs-6">Muéstrame</legend>
-    {% for value, label in [('all', 'Todo'), ('unseen', 'Series que no he visto' if kind == 'series' else 'Películas que no he visto'), ('seen', 'Volver a ver')] %}
+    <legend class="fs-6">{{ _('Muéstrame') }}</legend>
+    {% for value, label in [('all', _('Todo')), ('unseen', _('Series que no he visto') if kind == 'series' else _('Películas que no he visto')), ('seen', _('Volver a ver'))] %}
     <div class="form-check">
       <input class="form-check-input" type="radio" name="watched" id="watched-{{ value }}" value="{{ value }}" {% if filters.get('watched', 'all') == value %}checked{% endif %}>
       <label class="form-check-label" for="watched-{{ value }}">{{ label }}</label>
@@ -63,20 +63,20 @@
   </fieldset>
   <div>
     <input type="hidden" name="ordering" id="ordering" value="{{ filters.sort_by }}:{{ filters.sort }}">
-    <div class="d-flex flex-wrap gap-2 mb-2" role="group" aria-label="Orden rápido">
-      {% for value, label in [('rating:desc', 'Más fiables primero'), ('votes:desc', 'Más votadas primero')] %}
+    <div class="d-flex flex-wrap gap-2 mb-2" role="group" aria-label="{{ _('Orden rápido') }}">
+      {% for value, label in [('rating:desc', _('Más fiables primero')), ('votes:desc', _('Más votadas primero'))] %}
       {% set active = (filters.sort_by ~ ':' ~ filters.sort) == value %}
       <button type="button" class="btn btn-sm rounded-pill {{ 'btn-primary' if active else 'btn-outline-primary' }}" data-ordering="{{ value }}" aria-pressed="{{ 'true' if active else 'false' }}">{{ label }}</button>
       {% endfor %}
     </div>
-    <label for="sort-by" class="form-label">Ordenar por</label>
+    <label for="sort-by" class="form-label">{{ _('Ordenar por') }}</label>
     <select id="sort-by" class="form-select">
       {% set quick = (filters.sort_by ~ ':' ~ filters.sort) in ['rating:desc', 'votes:desc'] %}
-      <option value="" disabled hidden {% if quick %}selected{% endif %}>Otro orden</option>
+      <option value="" disabled hidden {% if quick %}selected{% endif %}>{{ _('Otro orden') }}</option>
       {% for column, direction, label in [
-        ('name', 'asc', 'Nombre · A–Z'), ('name', 'desc', 'Nombre · Z–A'),
-        ('year', 'asc', 'Año · Más antiguas primero'), ('year', 'desc', 'Año · Más recientes primero'),
-        ('rating', 'asc', 'Valoración · Ponderada de menor a mayor')
+        ('name', 'asc', _('Nombre · A–Z')), ('name', 'desc', _('Nombre · Z–A')),
+        ('year', 'asc', _('Año · Más antiguas primero')), ('year', 'desc', _('Año · Más recientes primero')),
+        ('rating', 'asc', _('Valoración · Ponderada de menor a mayor'))
       ] %}
       <option value="{{ column }}:{{ direction }}" {% if not quick and filters.sort_by == column and filters.sort == direction %}selected{% endif %}>{{ label }}</option>
       {% endfor %}
@@ -90,7 +90,7 @@
     <input type="hidden" name="children" value="exclude">
     <div class="form-check form-switch">
       <input class="form-check-input" type="checkbox" role="switch" id="children-toggle" name="children" value="all" {% if filters.children == 'all' %}checked{% endif %}>
-      <label class="form-check-label" for="children-toggle">Mostrar contenido infantil</label>
+      <label class="form-check-label" for="children-toggle">{{ _('Mostrar contenido infantil') }}</label>
     </div>
   </div>
   {% endif %}
@@ -99,38 +99,38 @@
   {% endif %}
   {% if kind == 'movies' %}
   <fieldset class="filter-chips">
-    <legend class="fs-6">Época</legend>
+    <legend class="fs-6">{{ _('Época') }}</legend>
     {% for value, label in movie_eras.items() %}
     <div class="form-check">
       <input class="form-check-input" type="checkbox" name="era" id="era-{{ value }}" value="{{ value }}" {% if value in filters.get('era', []) %}checked{% endif %}>
-      <label class="form-check-label" for="era-{{ value }}">{{ label }}</label>
+      <label class="form-check-label" for="era-{{ value }}">{{ _(label) }}</label>
     </div>
     {% endfor %}
   </fieldset>
   {% endif %}
   <div class="d-flex flex-wrap gap-2">
-    <a id="clear-filters" class="btn btn-outline-secondary" href="{{ url_for(listing_endpoint, kind=kind, foreign=filters.foreign, children=filters.children, view=filters.view, **({'watchlist': 1} if filters.get('watchlist') else {})) }}">Limpiar filtros</a>
+    <a id="clear-filters" class="btn btn-outline-secondary" href="{{ url_for(listing_endpoint, kind=kind, foreign=filters.foreign, children=filters.children, view=filters.view, **({'watchlist': 1} if filters.get('watchlist') else {})) }}">{{ _('Limpiar filtros') }}</a>
   </div>
 </form>
 {% if kind in ['movies', 'series'] %}
 {% endif %}
-<section class="border-top mt-3 pt-3" aria-label="Filtros TMDB">
-  <h2 class="h6">Filtros TMDB</h2>
+<section class="border-top mt-3 pt-3" aria-label="{{ _('Filtros TMDB') }}">
+  <h2 class="h6">{{ _('Filtros TMDB') }}</h2>
   <div class="d-flex flex-column gap-2">
-    <a href="https://www.themoviedb.org/movie?discover_preset=new-on-netflix" target="_blank" rel="noopener noreferrer">Nuevo en Netflix</a>
-    <a href="https://www.themoviedb.org/movie?discover_preset=new-on-prime" target="_blank" rel="noopener noreferrer">Nuevo en Prime</a>
+    <a href="https://www.themoviedb.org/movie?discover_preset=new-on-netflix" target="_blank" rel="noopener noreferrer">{{ _('Nuevo en Netflix') }}</a>
+    <a href="https://www.themoviedb.org/movie?discover_preset=new-on-prime" target="_blank" rel="noopener noreferrer">{{ _('Nuevo en Prime') }}</a>
   </div>
 </section>
 </div>
 </details>
-<section class="catalog-content" aria-label="Resultados del catálogo">
+<section class="catalog-content" aria-label="{{ _('Resultados del catálogo') }}">
 {% if kids %}
 <fieldset class="filter-chips mb-3" id="kids-categories">
-  <legend class="visually-hidden">Categorías personales de Niños</legend>
+  <legend class="visually-hidden">{{ _('Categorías personales de Niños') }}</legend>
   <div class="d-flex flex-wrap gap-2">
   {% for value, label in kids_categories.items() %}
     <input class="btn-check" type="checkbox" form="filters" name="kids_category" id="kids-{{ value }}" value="{{ value }}" {% if value in filters.get('kids_category', []) %}checked{% endif %}>
-    <label class="btn btn-outline-primary rounded-pill" for="kids-{{ value }}">{{ label }}</label>
+    <label class="btn btn-outline-primary rounded-pill" for="kids-{{ value }}">{{ _(label) }}</label>
   {% endfor %}
   </div>
 </fieldset>
@@ -139,7 +139,7 @@
 <div id="error" class="alert alert-danger mt-3" role="alert" hidden></div>
 <div id="card-results"{% if shell %} data-autoload{% endif %}>
   {% if shell %}
-  <p class="text-secondary text-center py-5" role="status">Cargando resultados…</p>
+  <p class="text-secondary text-center py-5" role="status">{{ _('Cargando resultados…') }}</p>
   {% else %}
   {% include "cards.html" %}
   {% endif %}

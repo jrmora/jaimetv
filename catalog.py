@@ -13,6 +13,7 @@ from urllib.parse import urlsplit
 
 import pandas as pd
 
+from i18n import N_, Message
 from xtream import ACTIONS, CatalogError
 from platforms import platform_name
 from kids_categories import DEFAULT_KIDS_CATEGORIES, KIDS_CATEGORIES, automatic_kids_categories
@@ -62,11 +63,11 @@ CHILDREN_CATEGORIES = {
 
 PROVIDER_ACCESS = {"all", "flatrate", "rent", "buy", "free", "ads"}
 MOVIE_ERAS = {
-    "recent": "2015 en adelante",
+    "recent": N_("2015 en adelante"),
     "modern": "2000–2014",
     "nostalgia": "1980–1999",
-    "classic": "Antes de 1980",
-    "unknown": "Sin año conocido",
+    "classic": N_("Antes de 1980"),
+    "unknown": N_("Sin año conocido"),
 }
 SERVICES_PATH = Path(__file__).resolve().with_name("services.json")
 SYNC_CHANGE_LISTS = (
@@ -176,7 +177,7 @@ def text(value):
 
 def identifier(value, context):
     if isinstance(value, bool) or not isinstance(value, (str, int)) or not str(value).strip():
-        raise CatalogError(f"{context}: identificador ausente o inválido.")
+        raise CatalogError(Message(N_("{context}: identificador ausente o inválido."), context=context))
     return str(value)
 
 
@@ -620,12 +621,12 @@ class CatalogStore:
         try:
             config = json.loads(SERVICES_PATH.read_text(encoding="utf-8"))
         except (OSError, ValueError) as exc:
-            raise CatalogError("No se pudo leer services.json. Revisa su formato y permisos.") from exc
+            raise CatalogError(N_("No se pudo leer services.json. Revisa su formato y permisos.")) from exc
         names = config.get("services") if isinstance(config, dict) else None
         if not isinstance(names, list) or len(names) > 100 or any(
             not isinstance(name, str) or not name.strip() or len(name) > 200 for name in names
         ):
-            raise CatalogError("services.json debe contener una lista services con nombres de plataformas válidos.")
+            raise CatalogError(N_("services.json debe contener una lista services con nombres de plataformas válidos."))
         return sorted({platform_name(name) for name in names})
 
     def save_provider_directory(self, directories, country="CA"):
@@ -949,7 +950,7 @@ class CatalogStore:
 
     def _write_snapshot(self, snapshot, incremental=False):
         if not set(ACTIONS).issubset(snapshot) or set(snapshot) - set(ACTIONS) - {"live_categories", "live_streams"}:
-            raise CatalogError("La descarga no contiene las cuatro colecciones de películas y series requeridas.")
+            raise CatalogError(N_("La descarga no contiene las cuatro colecciones de películas y series requeridas."))
         # Una única transacción conserva el catálogo anterior si falla cualquier colección.
         duplicates = {}
         report = {
@@ -974,7 +975,7 @@ class CatalogStore:
                 # Resolve exclusions against both saved and incoming categories.
                 for table in CATEGORY_TABLES:
                     if not isinstance(snapshot[table], list):
-                        raise CatalogError(f"{table}: formato de colección inválido.")
+                        raise CatalogError(Message(N_("{table}: formato de colección inválido."), table=table))
                     blocked[table] = {
                         row["category_id"] for row in db.execute(f"SELECT category_id, category_name FROM {table}")
                         if excluded_category(row["category_name"])
@@ -984,7 +985,7 @@ class CatalogStore:
                     ))
                     for row in snapshot[table]:
                         if not isinstance(row, dict):
-                            raise CatalogError(f"{table}: registro inválido.")
+                            raise CatalogError(Message(N_("{table}: registro inválido."), table=table))
                         row_id = identifier(row.get("category_id"), table)
                         if excluded_category(row.get("category_name")):
                             blocked[table].add(row_id)
@@ -1008,11 +1009,11 @@ class CatalogStore:
                     db.execute(f"DELETE FROM {table}")
                 rows = snapshot[table]
                 if not isinstance(rows, list):
-                    raise CatalogError(f"{table}: formato de colección inválido.")
+                    raise CatalogError(Message(N_("{table}: formato de colección inválido."), table=table))
                 seen = set()
                 for row in rows:
                     if not isinstance(row, dict):
-                        raise CatalogError(f"{table}: registro inválido.")
+                        raise CatalogError(Message(N_("{table}: registro inválido."), table=table))
                     key_name = (
                         "category_id" if table in CATEGORY_TABLES
                         else "series_id" if table == "series" else "stream_id"
@@ -1156,9 +1157,9 @@ class CatalogStore:
         try:
             self.duplicates = self._write_snapshot(snapshot, incremental=True)
         except (sqlite3.IntegrityError, TypeError, ValueError) as exc:
-            raise CatalogError(
+            raise CatalogError(N_(
                 "Catálogo inválido (datos no serializables); no se aplicaron cambios."
-            ) from exc
+            )) from exc
         with self.connect() as db:
             return {table: db.execute(f"SELECT COUNT(*) FROM {table}").fetchone()[0] for table in ACTIONS}
 

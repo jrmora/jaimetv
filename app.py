@@ -32,10 +32,16 @@ from platforms import ordered_platforms
 from auth import configure_auth
 from updater import read_state, write_state
 from kids_categories import DEFAULT_KIDS_CATEGORIES, KIDS_CATEGORIES
+from i18n import COOKIE as LANGUAGE_COOKIE, LANGUAGES, N_, _, current_language, date_format, error_message, js_catalog, js_version, translated
 
 
-LABELS = {"movies": "Películas", "series": "Series"}
+LABELS = {"movies": N_("Películas"), "series": N_("Series")}
 DEFAULT_DB = Path(__file__).resolve().parent / "catalog.db"
+
+
+def translated_state(state):
+    """A background job's status for the browser: its messages were written without a request, in Spanish."""
+    return {**state, **{key: translated(state[key]) for key in ("error", "message") if state.get(key)}}
 
 
 def system_report(proc=Path("/proc")):
@@ -69,6 +75,27 @@ def create_app(db_path=None):
     app.logger.setLevel(logging.INFO)
     app.secret_key = secrets.token_hex(32)
     diagnostic_events = deque(maxlen=100)
+    app.jinja_env.globals.update(_=_, current_language=current_language, LANGUAGES=LANGUAGES, i18n_version=js_version)
+
+    @app.get("/language")
+    def set_language():
+        language = request.args.get("lang", "")
+        target = request.args.get("next", "")
+        if not target.startswith("/") or target.startswith("//") or "\\" in target or len(target) > 2000:
+            target = url_for("listing", kind="movies")
+        response = redirect(target, code=303)
+        if language in LANGUAGES:
+            response.set_cookie(LANGUAGE_COOKIE, language, max_age=31536000, httponly=True, samesite="Lax")
+        return response
+
+    @app.get("/i18n/<language>.js")
+    def i18n_messages(language):
+        if language not in LANGUAGES:
+            abort(404)
+        body = f'"use strict";\nwindow.pickfilmMessages = {json.dumps(js_catalog(language), ensure_ascii=False)};\n'
+        response = app.response_class(body, mimetype="text/javascript")
+        response.headers["Cache-Control"] = "public, max-age=31536000, immutable"
+        return response
 
     @app.before_request
     def start_performance_measurement():
@@ -108,7 +135,7 @@ def create_app(db_path=None):
             return read_state(Path(update_directory))
         except (OSError, ValueError):
             app.logger.error("No se pudo leer el estado de actualización.")
-            abort(503, description="No se pudo consultar la actualización.")
+            abort(503, description=_("No se pudo consultar la actualización."))
 
     @app.after_request
     def report_performance(response):
@@ -148,7 +175,7 @@ def create_app(db_path=None):
             g.update_locked = True
         if app.config["UPDATE_ENABLED"] and request.endpoint not in {"application_update", "static", "login"}:
             if update_status()["status"] == "running":
-                response = jsonify(error="Actualización en curso. Espera a que termine.")
+                response = jsonify(error=_("Actualización en curso. Espera a que termine."))
                 response.headers["Retry-After"] = "3"
                 return response, 503
 
@@ -162,53 +189,53 @@ def create_app(db_path=None):
         if not app.config["UPDATE_ENABLED"]:
             abort(404)
         if request.method == "GET":
-            return jsonify(update_status())
+            return jsonify(translated_state(update_status()))
         check_sync_csrf()
         with update_lock, sync_lock:
             if update_status()["status"] == "running":
-                return jsonify(error="Ya hay una actualización en curso."), 409
+                return jsonify(error=_("Ya hay una actualización en curso.")), 409
             if sync_state["status"] == "running" or tmdb_batch.status()["status"] == "running" \
                     or semantic_indexer.status()["status"] == "running":
-                return jsonify(error="Espera a que terminen los procesos en curso antes de actualizar."), 409
+                return jsonify(error=_("Espera a que terminen los procesos en curso antes de actualizar.")), 409
             directory = Path(update_directory)
             try:
-                write_state(directory, status="running", message="Iniciando actualización.")
+                write_state(directory, status="running", message=N_("Iniciando actualización."))
                 (directory / "request").write_text(secrets.token_hex(16))
             except OSError:
                 app.logger.error("No se pudo iniciar el servicio de actualización.")
-                write_state(directory, status="failed", message="No se pudo iniciar la actualización.")
-                return jsonify(error="No se pudo iniciar la actualización. Revisa el servicio de Oracle."), 503
-        return jsonify(status="running", message="Actualizando aplicación."), 202
+                write_state(directory, status="failed", message=N_("No se pudo iniciar la actualización."))
+                return jsonify(error=_("No se pudo iniciar la actualización. Revisa el servicio de Oracle.")), 503
+        return jsonify(status="running", message=_("Actualizando aplicación.")), 202
 
     def check_sync_csrf():
         token = request.form.get("csrf", "")
         expected = session.get("sync_csrf")
         if not expected or not token.isascii() or not secrets.compare_digest(token, expected):
-            abort(400, description="La sesión ha caducado. Recarga la página.")
+            abort(400, description=_("La sesión ha caducado. Recarga la página."))
 
     @app.route("/api/tmdb/batch", methods=["GET", "POST"])
     def tmdb_batch_job():
         if request.method == "GET":
-            return jsonify(tmdb_batch.status())
+            return jsonify(translated_state(tmdb_batch.status()))
         check_sync_csrf()
         action = request.form.get("action", "start")
         if action == "cancel":
-            return jsonify(tmdb_batch.cancel())
+            return jsonify(translated_state(tmdb_batch.cancel()))
         kind = request.form.get("kind")
         limit = request.form.get("limit", "50")
         if action not in {"start", "directory"} or kind not in {"movies", "series"}:
-            abort(400, description="Proceso TMDB inválido.")
+            abort(400, description=_("Proceso TMDB inválido."))
         if not limit.isascii() or not limit.isdecimal() or len(limit) > 3 or not 1 <= int(limit) <= 500:
-            abort(400, description="El lote debe contener entre 1 y 500 títulos.")
+            abort(400, description=_("El lote debe contener entre 1 y 500 títulos."))
         try:
             started = tmdb_batch.start(
                 kind, int(limit) if action == "start" else 0,
                 app.config.get("TMDB_CLIENT_FACTORY", TMDBClient),
             )
         except TMDBError as exc:
-            return jsonify(error=str(exc)), 500
+            return jsonify(error=translated(error_message(exc))), 500
         if not started:
-            return jsonify(error="Ya hay un proceso TMDB en curso."), 409
+            return jsonify(error=_("Ya hay un proceso TMDB en curso.")), 409
         return jsonify(status="running"), 202
 
     @app.context_processor
@@ -229,13 +256,14 @@ def create_app(db_path=None):
                 "changes": store.sync_report, "duplicates": store.duplicates,
             }
         except (CatalogError, sqlite3.Error, OSError) as exc:
-            message = str(exc) if isinstance(exc, CatalogError) else "No se pudo guardar el catálogo. Revisa el almacenamiento y los permisos."
+            message = error_message(exc) if isinstance(exc, CatalogError) else N_(
+                "No se pudo guardar el catálogo. Revisa el almacenamiento y los permisos.")
             app.logger.warning("Sincronización web fallida: %s", message)
             result = {"status": "failed", "error": message}
         except Exception:
             # Do not expose unexpected exception text, which may contain provider credentials.
             app.logger.error("Error inesperado durante la sincronización web.")
-            result = {"status": "failed", "error": "Error inesperado durante la sincronización. Consulta el registro del servidor."}
+            result = {"status": "failed", "error": N_("Error inesperado durante la sincronización. Consulta el registro del servidor.")}
         with sync_lock:
             sync_state.clear()
             sync_state.update(result)
@@ -246,7 +274,7 @@ def create_app(db_path=None):
     def semantic_index_job():
         encoder = semantic_indexer.encoder
         if request.method == "GET":
-            state = {**semantic_indexer.status(), "reason": encoder.unavailable_reason(),
+            state = {**translated_state(semantic_indexer.status()), "reason": translated(encoder.unavailable_reason()),
                      "installed": encoder.installed_reason() is None}
             if request.args.get("coverage") == "1":
                 try:
@@ -257,14 +285,14 @@ def create_app(db_path=None):
         check_sync_csrf()
         action = request.form.get("action", "start")
         if action == "cancel":
-            return jsonify(semantic_indexer.cancel())
+            return jsonify(translated_state(semantic_indexer.cancel()))
         if action != "start":
-            abort(400, description="Acción de indexación inválida.")
+            abort(400, description=_("Acción de indexación inválida."))
         reason = encoder.installed_reason()
         if reason:
-            return jsonify(error=reason), 503
+            return jsonify(error=translated(reason)), 503
         if not semantic_indexer.start():
-            return jsonify(error="Ya hay una indexación en curso."), 409
+            return jsonify(error=_("Ya hay una indexación en curso.")), 409
         return jsonify(status="running"), 202
 
     @app.route("/api/sync", methods=["GET", "POST"])
@@ -273,23 +301,23 @@ def create_app(db_path=None):
             check_sync_csrf()
             with sync_lock:
                 if sync_state["status"] == "running":
-                    return jsonify(error="Ya hay una sincronización en curso."), 409
+                    return jsonify(error=_("Ya hay una sincronización en curso.")), 409
                 sync_state.clear()
                 sync_state.update(status="running")
                 try:
                     threading.Thread(target=run_sync, name="catalog-sync", daemon=True).start()
                 except RuntimeError:
-                    sync_state.update(status="failed", error="No se pudo iniciar la sincronización.")
+                    sync_state.update(status="failed", error=N_("No se pudo iniciar la sincronización."))
                     app.logger.error("No se pudo iniciar el hilo de sincronización web.")
-                    return jsonify(sync_state), 500
+                    return jsonify(translated_state(sync_state)), 500
             return jsonify(status="running"), 202
         with sync_lock:
-            return jsonify(sync_state)
+            return jsonify(translated_state(sync_state))
 
     def presentation():
         view = request.args.get("view", "table" if request.endpoint == "catalog_api" else "cards")
         if view not in {"table", "cards"}:
-            abort(400, description="Vista inválida.")
+            abort(400, description=_("Vista inválida."))
         return view if request.endpoint == "catalog_api" else "cards"
 
     def card_provider_icons(result):
@@ -305,7 +333,7 @@ def create_app(db_path=None):
     def page_number(key="page"):
         value = request.args.get(key, "1")
         if not value.isascii() or not value.isdecimal() or len(value) > 9 or int(value) < 1:
-            abort(400, description="Página inválida.")
+            abort(400, description=_("Página inválida."))
         return int(value)
 
     def page_links(result, endpoint, values, key="page"):
@@ -313,7 +341,7 @@ def create_app(db_path=None):
             return []
         numbers = sorted({1, result["pages"], *range(max(1, result["page"] - 2), min(result["pages"], result["page"] + 2) + 1)})
         links = []
-        for label, number in [("Anterior", result["page"] - 1), *[(str(n), n) for n in numbers], ("Siguiente", result["page"] + 1)]:
+        for label, number in [(_("Anterior"), result["page"] - 1), *[(str(n), n) for n in numbers], (_("Siguiente"), result["page"] + 1)]:
             links.append({
                 "label": label, "current": label == str(result["page"]),
                 "url": url_for(endpoint, **{**values, key: number}) if 1 <= number <= result["pages"] else None,
@@ -324,18 +352,18 @@ def create_app(db_path=None):
         children = request.args.getlist("children")
         children = children[-1] if children else request.cookies.get("children_visibility", "exclude")
         if children not in {"all", "only", "exclude"}:
-            abort(400, description="Filtro infantil inválido.")
+            abort(400, description=_("Filtro infantil inválido."))
         foreign = request.args.get("foreign", "0")
         if foreign not in {"0", "1"}:
-            abort(400, description="El catálogo debe indicarse con foreign=0 o foreign=1.")
+            abort(400, description=_("El catálogo debe indicarse con foreign=0 o foreign=1."))
         sort = request.args.get("sort", "desc")
         sort_by = request.args.get("sort_by", "votes")
         if "ordering" in request.args:
             sort_by, separator, sort = request.args["ordering"].rpartition(":")
             if not separator or sort not in {"asc", "desc"}:
-                abort(400, description="Ordenamiento inválido.")
+                abort(400, description=_("Ordenamiento inválido."))
         if sort_by not in SORT_COLUMNS:
-            abort(400, description="Columna de ordenamiento inválida.")
+            abort(400, description=_("Columna de ordenamiento inválida."))
         q = request.args.get("q", "").strip()
         actor = request.args.get("actor", "").strip()
         director = request.args.get("director", "").strip()
@@ -346,19 +374,19 @@ def create_app(db_path=None):
         mine = mine[-1] if mine else "0"
         access = request.args.get("access", "flatrate")
         if len(providers) > 100 or any(len(value) > 200 for value in providers) or mine not in {"0", "1", "2"} or access not in PROVIDER_ACCESS:
-            abort(400, description="Filtro de plataformas inválido (hasta 100 plataformas de 200 caracteres).")
+            abort(400, description=_("Filtro de plataformas inválido (hasta 100 plataformas de 200 caracteres)."))
         kind = (request.view_args or {}).get("kind")
         eras = list(dict.fromkeys(request.args.getlist("era")))
         if any(value not in MOVIE_ERAS for value in eras) or (eras and kind not in {None, "movies"}):
-            abort(400, description="Época de películas inválida.")
+            abort(400, description=_("Época de películas inválida."))
         watched = request.args.get("watched", "all")
         banned = request.args.get("banned", "hide")
         if banned not in {"hide", "only"}:
-            abort(400, description="Filtro de títulos bloqueados inválido.")
+            abort(400, description=_("Filtro de títulos bloqueados inválido."))
         if watched not in {"all", "seen", "unseen"}:
-            abort(400, description="Filtro de títulos vistos inválido.")
+            abort(400, description=_("Filtro de títulos vistos inválido."))
         if len(categories) > 100 or len(genres) > 100 or any(len(value) > 200 for value in categories + genres):
-            abort(400, description="Selecciona hasta 100 categorías y géneros de hasta 200 caracteres.")
+            abort(400, description=_("Selecciona hasta 100 categorías y géneros de hasta 200 caracteres."))
         if children == "exclude" and request.endpoint in {"listing", "catalog_api"}:
             kind = request.view_args["kind"]
             if kind in KINDS:
@@ -369,9 +397,9 @@ def create_app(db_path=None):
                 }
                 categories = [value for value in categories if value not in child_ids]
         if len(actor) > 200 or len(director) > 200:
-            abort(400, description="Actor y director admiten hasta 200 caracteres.")
+            abort(400, description=_("Actor y director admiten hasta 200 caracteres."))
         if sort not in {"asc", "desc"} or len(q) > 200:
-            abort(400, description="Filtros inválidos: orden asc/desc y búsqueda hasta 200 caracteres.")
+            abort(400, description=_("Filtros inválidos: orden asc/desc y búsqueda hasta 200 caracteres."))
         values = dict(
             q=q, actor=actor, director=director, category=categories if len(categories) > 1 else (categories[0] if categories else None),
             genre=genres,
@@ -391,13 +419,13 @@ def create_app(db_path=None):
             if any(value not in KIDS_CATEGORIES for value in kids_categories) or (
                 children != "only" and request.endpoint != "kids_listing"
             ):
-                abort(400, description="Categoría personal infantil inválida.")
+                abort(400, description=_("Categoría personal infantil inválida."))
             values["kids_category"] = kids_categories
         elif children == "only" or request.endpoint == "kids_listing":
             values["kids_category"] = list(DEFAULT_KIDS_CATEGORIES)
         if "watchlist" in request.args:
             if request.args["watchlist"] not in {"0", "1"}:
-                abort(400, description="Filtro de lista inválido.")
+                abort(400, description=_("Filtro de lista inválido."))
             values["watchlist"] = int(request.args["watchlist"])
         return values
 
@@ -408,25 +436,25 @@ def create_app(db_path=None):
         check_sync_csrf()
         action = request.form.get("action", "save")
         if action not in {"save", "move"}:
-            abort(400, description="Acción de contenido infantil inválida.")
+            abort(400, description=_("Acción de contenido infantil inválida."))
         if action == "move":
             category = request.form.get("kids_target")
             if category not in KIDS_CATEGORIES:
-                abort(400, description="Selecciona una categoría de Niños.")
+                abort(400, description=_("Selecciona una categoría de Niños."))
             current = store.kids_categories(kind, record_id)
             if current is None:
-                abort(404, description="El título no existe en el catálogo local.")
+                abort(404, description=_("El título no existe en el catálogo local."))
             modes = {item["id"]: item["mode"] for item in current}
             modes[category] = "include"
         else:
             modes = {key: request.form.get(key) for key in KIDS_CATEGORIES}
         if any(value not in {"auto", "include", "exclude"} for value in modes.values()):
-            abort(400, description="Selecciona Automático, Incluir o Excluir para cada categoría.")
+            abort(400, description=_("Selecciona Automático, Incluir o Excluir para cada categoría."))
         filters = parameters()
         filters.update(view=presentation(), page=page_number())
         if not store.set_kids_categories(kind, record_id, modes):
-            abort(404, description="El título no existe en el catálogo local.")
-        flash("Título pasado a contenido infantil." if action == "move" else "Categorías guardadas.", "kids")
+            abort(404, description=_("El título no existe en el catálogo local."))
+        flash(_("Título pasado a contenido infantil.") if action == "move" else _("Categorías guardadas."), "kids")
         return redirect(url_for("detail", kind=kind, id=record_id, **filters), code=303)
 
     @app.post("/catalog/<kind>/<record_id>/watchlist")
@@ -436,9 +464,9 @@ def create_app(db_path=None):
         if kind not in KINDS:
             abort(404)
         if value not in {"0", "1"}:
-            abort(400, description="Estado de lista inválido.")
+            abort(400, description=_("Estado de lista inválido."))
         if not store.set_watchlisted(kind, record_id, value == "1"):
-            abort(404, description="El título no existe en el catálogo local.")
+            abort(404, description=_("El título no existe en el catálogo local."))
         if request.accept_mimetypes.best == "application/json":
             return jsonify(id=record_id, watchlist=value == "1")
         return redirect(url_for("detail", kind=kind, id=record_id), code=303)
@@ -450,10 +478,10 @@ def create_app(db_path=None):
         check_sync_csrf()
         value = request.form.get("banned")
         if value not in {"0", "1"}:
-            abort(400, description="Estado de título bloqueado inválido.")
+            abort(400, description=_("Estado de título bloqueado inválido."))
         filters = parameters()
         if not store.set_banned(kind, record_id, value == "1"):
-            abort(404, description="El título no existe en el catálogo local.")
+            abort(404, description=_("El título no existe en el catálogo local."))
         if request.accept_mimetypes.best == "application/json":
             return jsonify(id=record_id, banned=value == "1")
         return redirect(url_for("detail", kind=kind, id=record_id, **filters), code=303)
@@ -466,10 +494,10 @@ def create_app(db_path=None):
         check_sync_csrf()
         value = request.form.get("watched")
         if value not in {"0", "1"}:
-            abort(400, description="Estado de título visto inválido.")
+            abort(400, description=_("Estado de título visto inválido."))
         filters = parameters()
         if not store.set_watched(kind, record_id, value == "1"):
-            abort(404, description="El título no existe en el catálogo local.")
+            abort(404, description=_("El título no existe en el catálogo local."))
         if request.accept_mimetypes.best == "application/json":
             return jsonify(id=record_id, watched=value == "1")
         return redirect(url_for("detail", kind=kind, id=record_id, **filters), code=303)
@@ -486,7 +514,7 @@ def create_app(db_path=None):
     def administration():
         kind = request.args.get("kind", "movies")
         if kind not in {"movies", "series"}:
-            abort(400, description="Catálogo TMDB inválido.")
+            abort(400, description=_("Catálogo TMDB inválido."))
         dates = store.maintenance_dates(kind)
         dates["application"] = None
         if app.config["UPDATE_ENABLED"]:
@@ -597,7 +625,7 @@ def create_app(db_path=None):
                 destination.close()
             Path(backup_path).unlink(missing_ok=True)
             app.logger.error("No se pudo crear la copia local del catálogo SQLite.")
-            abort(503, description="No se pudo crear la copia de la base de datos.")
+            abort(503, description=_("No se pudo crear la copia de la base de datos."))
 
     @app.get("/api/docs")
     def api_docs():
@@ -625,7 +653,7 @@ def create_app(db_path=None):
         prompt = " ".join(request.args.get("q", "").split())
         mode = request.args.get("mode", "auto")
         if mode not in {"auto", "ai", "search"} or len(prompt) > 300:
-            abort(400, description="Petición inválida: escribe hasta 300 caracteres.")
+            abort(400, description=_("Petición inválida: escribe hasta 300 caracteres."))
         page = page_number()
         context = {"prompt": prompt, "mode_used": None, "message": None}
         use_search = bool(prompt) and (mode == "search" or (
@@ -635,7 +663,8 @@ def create_app(db_path=None):
                        for kind in KINDS}
             if mode == "auto" and not any(found["total"] for found in classic.values()):
                 use_search = False
-                context["message"] = f"No encontré títulos, actores ni directores con «{prompt}»; esto es lo que propone la IA."
+                context["message"] = _("No encontré títulos, actores ni directores con «{prompt}»; esto es lo que propone la IA.",
+                                       prompt=prompt)
             else:
                 for found in classic.values():
                     found["items"] = found["items"][:PAGE_SIZE]
@@ -645,7 +674,7 @@ def create_app(db_path=None):
             try:
                 found = recommender.recommend(prompt, page)
             except SemanticUnavailable as exc:
-                context["message"] = str(exc)
+                context["message"] = translated(error_message(exc))
             else:
                 result = {"items": pick_cards(found["items"]), "total": found["total"],
                           "page": found["page"], "pages": found["pages"]}
@@ -686,7 +715,8 @@ def create_app(db_path=None):
             }]
         return render_template(
             "catalog.html", kind=kind,
-            title=f"Niños · {LABELS[kind]}" if kids else (f"Otros alfabetos · {LABELS[kind]}" if foreign else LABELS[kind]),
+            title=_("Niños · {kind}", kind=_(LABELS[kind])) if kids else (
+                _("Otros alfabetos · {kind}", kind=_(LABELS[kind])) if foreign else _(LABELS[kind])),
             active="kids" if kids else ("foreign" if foreign else kind),
             kids=kids, listing_endpoint="kids_listing" if kids else "listing", shell=shell,
             labels=LABELS, categories=categories, filters=filters, result=result,
@@ -706,7 +736,7 @@ def create_app(db_path=None):
             abort(404)
         record = store.detail(kind, request.args.get("id", ""))
         if record is None:
-            abort(404, description="El registro no existe en el catálogo local.")
+            abort(404, description=_("El registro no existe en el catálogo local."))
         filters = parameters()
         filters["view"] = presentation()
         filters["page"] = page_number()
@@ -724,7 +754,7 @@ def create_app(db_path=None):
         name = str(display_data.pop("name", "")).strip()
         title = str(display_data.pop("title", "")).strip()
         if record.get("version_count", 1) <= 1:
-            record["name"] = name or title or "Sin título"
+            record["name"] = name or title or _("Sin título")
 
         def comparable_title(value):
             without_year = re.sub(r"\s*\(\d{4}\)\s*$", "", value)
@@ -742,7 +772,7 @@ def create_app(db_path=None):
             value = str(display_data.pop(key)).strip()
             if key != "year":
                 try:
-                    value = datetime.strptime(value, "%Y-%m-%d").strftime("%d/%m/%Y")
+                    value = datetime.strptime(value, "%Y-%m-%d").strftime(date_format())
                 except ValueError:
                     pass
             if value not in premiere:
@@ -755,7 +785,7 @@ def create_app(db_path=None):
         }
 
         def category_name(category_id):
-            return category_names.get(str(category_id)) or f"Categoría desconocida (ID {category_id})"
+            return category_names.get(str(category_id)) or _("Categoría desconocida (ID {id})", id=category_id)
 
         category_links = {}
         if "category_id" in display_data:
@@ -780,9 +810,9 @@ def create_app(db_path=None):
                 if isinstance(value, bool) or not isinstance(value, (str, int, float)):
                     raise ValueError("Timestamp inválido")
                 date = datetime(1970, 1, 1, tzinfo=timezone.utc) + timedelta(seconds=float(value))
-                display_data[key] = date.strftime("%d/%m/%Y")
+                display_data[key] = date.strftime(date_format())
             except (ValueError, OverflowError):
-                display_data[key] = f"Fecha no válida: {value}"
+                display_data[key] = _("Fecha no válida: {value}", value=value)
         people = {
             key: people_names(display_data[key])
             for key in ("cast", "director") if key in display_data
@@ -830,7 +860,7 @@ def create_app(db_path=None):
     def person_results():
         name = request.args.get("name", "").strip()
         if not name or len(name) > 200:
-            abort(400, description="El nombre debe tener entre 1 y 200 caracteres.")
+            abort(400, description=_("El nombre debe tener entre 1 y 200 caracteres."))
         results = {}
         view = presentation()
         pages = {f"{kind}_page": page_number(f"{kind}_page") for kind in ("movies", "series")}
@@ -847,19 +877,19 @@ def create_app(db_path=None):
     @app.route("/api/tmdb/<kind>/<record_id>", methods=["GET", "POST"])
     def tmdb_enrichment(kind, record_id):
         if kind not in {"movies", "series"} or store.detail(kind, record_id) is None:
-            abort(404, description="La ficha no existe o no admite TMDB.")
+            abort(404, description=_("La ficha no existe o no admite TMDB."))
         selected = None
         manual_id = None
         if request.method == "POST":
             token = request.form.get("csrf", "")
             expected = session.get("tmdb_csrf")
             if not expected or not token.isascii() or not secrets.compare_digest(token, expected):
-                abort(400, description="La sesión ha caducado. Recarga la ficha.")
+                abort(400, description=_("La sesión ha caducado. Recarga la ficha."))
             if request.form.get("selected"):
                 try:
                     selected = int(request.form["selected"])
                 except ValueError:
-                    abort(400, description="Candidato inválido.")
+                    abort(400, description=_("Candidato inválido."))
             if "manual_tmdb" in request.form:
                 value = request.form["manual_tmdb"].strip()
                 media = "movie" if kind == "movies" else "tv"
@@ -869,7 +899,7 @@ def create_app(db_path=None):
                 )
                 identifier = match.group(1) if match else value
                 if selected is not None or not re.fullmatch(r"[1-9][0-9]{0,14}", identifier):
-                    abort(400, description="Introduce un ID positivo o un enlace TMDB del mismo tipo de ficha.")
+                    abort(400, description=_("Introduce un ID positivo o un enlace TMDB del mismo tipo de ficha."))
                 manual_id = int(identifier)
         try:
             data = enrich(
@@ -880,10 +910,10 @@ def create_app(db_path=None):
         except TMDBError as exc:
             app.logger.warning("No se pudo enriquecer la ficha con TMDB: %s", exc)
             if isinstance(exc, TMDBRateLimitError):
-                response = jsonify(error=str(exc))
+                response = jsonify(error=translated(error_message(exc)))
                 response.headers["Retry-After"] = str(exc.retry_after)
                 return response, 429
-            return jsonify(error=str(exc)), 502
+            return jsonify(error=translated(error_message(exc))), 502
         trailer = data.get("trailer_url")
         trailer_match = re.fullmatch(r"https://www\.youtube\.com/watch\?v=([A-Za-z0-9_-]{11})", trailer) if isinstance(trailer, str) else None
         return jsonify(status=data.get("status"), content_labels=render_template("content_labels.html", tmdb=data), html=render_template(
@@ -894,7 +924,7 @@ def create_app(db_path=None):
     @app.get("/api/tmdb/<kind>/<record_id>/recommendations")
     def tmdb_recommendations(kind, record_id):
         if kind not in KINDS or store.detail(kind, record_id) is None:
-            abort(404, description="La ficha no existe.")
+            abort(404, description=_("La ficha no existe."))
         try:
             items = recommended_titles(
                 store, kind, record_id,
@@ -902,7 +932,7 @@ def create_app(db_path=None):
             )
         except TMDBError as exc:
             app.logger.warning("No se pudieron consultar recomendaciones TMDB: %s", exc)
-            response = jsonify(error=str(exc))
+            response = jsonify(error=translated(error_message(exc)))
             if isinstance(exc, TMDBRateLimitError):
                 response.headers["Retry-After"] = str(exc.retry_after)
                 return response, 429
@@ -934,15 +964,16 @@ def create_app(db_path=None):
     @app.errorhandler(CatalogError)
     def catalog_error(error):
         app.logger.warning("No se pudo cargar el catálogo: %s", error)
+        message = translated(error_message(error))
         if request.path.startswith("/api/"):
-            return jsonify(error=str(error)), 500
-        return render_template("error.html", message=str(error), code=500, labels=LABELS), 500
+            return jsonify(error=message), 500
+        return render_template("error.html", message=message, code=500, labels=LABELS), 500
 
     @app.errorhandler(400)
     @app.errorhandler(404)
     @app.errorhandler(500)
     def http_error(error):
-        message = "Error interno. Consulta el registro del servidor." if error.code == 500 else error.description
+        message = _("Error interno. Consulta el registro del servidor.") if error.code == 500 else translated(error.description)
         if request.path.startswith("/api/"):
             return jsonify(error=message), error.code
         return render_template("error.html", message=message, code=error.code, labels=LABELS), error.code

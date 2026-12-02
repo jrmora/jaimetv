@@ -2,12 +2,14 @@ import json
 import re
 import unicodedata
 
+from i18n import N_
+
 
 KIDS_CATEGORIES = {
-    "superheroes": "Superhéroes",
-    "anime": "Anime",
-    "animation_hits": "Cine animado",
-    "family": "En familia",
+    "superheroes": N_("Superhéroes"),
+    "anime": N_("Anime"),
+    "animation_hits": N_("Cine animado"),
+    "family": N_("En familia"),
 }
 DEFAULT_KIDS_CATEGORIES = tuple(key for key in KIDS_CATEGORIES if key != "anime")
 

@@ -37,16 +37,20 @@ window.jaimetvSpa.register(({ signal }) => {
       cancel.hidden = !running;
       status.setAttribute("aria-busy", String(running));
       if (state.status === "idle") return;
-      const progress = `${state.processed || 0} de ${state.total || 0} títulos; ${state.matched || 0} asociados, ${state.candidates || 0} por elegir, ${state.missing || 0} sin coincidencia.`;
+      const progress = tr("{processed} de {total} títulos; {matched} asociados, {candidates} por elegir, {missing} sin coincidencia.", {
+        processed: state.processed || 0, total: state.total || 0, matched: state.matched || 0,
+        candidates: state.candidates || 0, missing: state.missing || 0,
+      });
       if (running) {
         wasRunning = true;
-        message(state.phase === "platforms" ? "Cargando plataformas de Canadá…" :
-          `Consultando ${state.kind === "movies" ? "películas" : "series"}: ${progress}`);
+        message(state.phase === "platforms" ? tr("Cargando plataformas de Canadá…") :
+          state.kind === "movies" ? tr("Consultando películas: {progress}", { progress }) :
+            tr("Consultando series: {progress}", { progress }));
         timer = setTimeout(check, 2000);
       } else {
-        message(`${state.status === "failed" ? `Proceso detenido: ${state.error}` :
-          state.status === "cancelled" ? "Proceso cancelado." : "Proceso completado."} ${progress} Los avances se conservan.`,
-        state.status === "failed");
+        const outcome = state.status === "failed" ? tr("Proceso detenido: {error}", { error: state.error }) :
+          state.status === "cancelled" ? tr("Proceso cancelado.") : tr("Proceso completado.");
+        message(`${outcome} ${progress} ${tr("Los avances se conservan.")}`, state.status === "failed");
         if (wasRunning) {
           wasRunning = false;
           setTimeout(() => {
@@ -55,7 +59,7 @@ window.jaimetvSpa.register(({ signal }) => {
         }
       }
     } catch (error) {
-      message(`No se pudo consultar el estado. ${error.message} Recarga para comprobarlo; el proceso no se cancela.`, true);
+      message(tr("No se pudo consultar el estado. {error} Recarga para comprobarlo; el proceso no se cancela.", { error: error.message }), true);
     }
   }
 
@@ -66,7 +70,7 @@ window.jaimetvSpa.register(({ signal }) => {
     try {
       await request({ action: "start", kind: kind.querySelector('input:checked').value, limit: limit.value });
     } catch (error) {
-      message(`No se pudo iniciar el proceso. ${error.message}`, true);
+      message(tr("No se pudo iniciar el proceso. {error}", { error: error.message }), true);
       start.disabled = false;
       return;
     }
@@ -81,9 +85,9 @@ window.jaimetvSpa.register(({ signal }) => {
     cancel.disabled = true;
     try {
       await request({ action: "cancel" });
-      message("Cancelación solicitada. Esperando a que termine la consulta actual…");
+      message(tr("Cancelación solicitada. Esperando a que termine la consulta actual…"));
     } catch (error) {
-      message(`No se pudo cancelar. ${error.message}`, true);
+      message(tr("No se pudo cancelar. {error}", { error: error.message }), true);
     } finally {
       cancel.disabled = false;
     }

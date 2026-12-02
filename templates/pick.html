@@ -4,24 +4,24 @@
 {% block page_heading %}Pick film with AI{% endblock %}
 {% block content %}
 <form id="pick-form" class="catalog-search mx-auto mb-4" method="get" action="{{ url_for('pick') }}" role="search">
-  <label for="pick-prompt" class="form-label">Describe lo que te apetece ver, o escribe un título, un actor o un director</label>
+  <label for="pick-prompt" class="form-label">{{ _('Describe lo que te apetece ver, o escribe un título, un actor o un director') }}</label>
   <div class="input-group input-group-lg">
     <input id="pick-prompt" name="q" type="search" class="form-control" maxlength="300" value="{{ prompt }}"
-           placeholder="Una comedia de los 90 que esté en Netflix…" autocomplete="off" required>
-    <button id="pick-submit" class="btn btn-primary search-button" type="submit"><span id="pick-spinner" class="spinner-border spinner-border-sm" aria-hidden="true" hidden></span><span>Buscar</span></button>
+           placeholder="{{ _('Una comedia de los 90 que esté en Netflix…') }}" autocomplete="off" required>
+    <button id="pick-submit" class="btn btn-primary search-button" type="submit"><span id="pick-spinner" class="spinner-border spinner-border-sm" aria-hidden="true" hidden></span><span>{{ _('Buscar') }}</span></button>
   </div>
   <p id="pick-status" class="visually-hidden" role="status" aria-live="polite"></p>
 </form>
 
 {% if not prompt %}
 <section class="pick-examples" aria-labelledby="pick-examples-heading">
-  <h2 id="pick-examples-heading" class="h5 mb-3">¿Qué puedes pedir? Prueba alguno de estos ejemplos</h2>
+  <h2 id="pick-examples-heading" class="h5 mb-3">{{ _('¿Qué puedes pedir? Prueba alguno de estos ejemplos') }}</h2>
   <div class="row row-cols-1 row-cols-md-2 row-cols-xl-4 g-3">
     {% for title, description, mode, prompts in examples %}
     <div class="col">
       <div class="border rounded p-3 h-100 bg-body-tertiary">
-        <h3 class="h6 mb-1">{{ title }}</h3>
-        <p class="small text-muted mb-2">{{ description }}</p>
+        <h3 class="h6 mb-1">{{ _(title) }}</h3>
+        <p class="small text-muted mb-2">{{ _(description) }}</p>
         <ul class="list-unstyled small mb-0">
           {% for example in prompts %}
           <li class="mb-1"><a href="{{ url_for('pick', q=example) }}">{{ example }}</a></li>
@@ -31,37 +31,37 @@
     </div>
     {% endfor %}
   </div>
-  <p class="small text-muted mt-3 mb-0">Puedes combinarlo todo: «Comedias de navidad en Netflix de menos de hora y media que no he visto». Lo que no se puede comprobar con los datos del catálogo («no muy violenta») se avisa en lugar de inventarlo.</p>
+  <p class="small text-muted mt-3 mb-0">{{ _('Puedes combinarlo todo: «Comedias de navidad en Netflix de menos de hora y media que no he visto». Lo que no se puede comprobar con los datos del catálogo («no muy violenta») se avisa en lugar de inventarlo.') }}</p>
 </section>
 {% endif %}
 
 {% if message %}<div class="alert alert-warning" role="status">{{ message }}</div>{% endif %}
 
 {% if mode_used == 'ai' %}
-<section class="mb-3" aria-label="Lo que entendió la IA">
-  <p class="mb-1"><strong>Entendí:</strong> {{ understood|join(' · ') if understood else 'tu descripción' }}</p>
-  <p class="small text-muted mb-1">Orden: {{ 'por parecido con lo que pediste' if order == 'similar' else 'más votados en TMDB' }}</p>
+<section class="mb-3" aria-label="{{ _('Lo que entendió la IA') }}">
+  <p class="mb-1"><strong>{{ _('Entendí:') }}</strong> {{ understood|join(' · ') if understood else _('tu descripción') }}</p>
+  <p class="small text-muted mb-1">{{ _('Orden: por parecido con lo que pediste') if order == 'similar' else _('Orden: más votados en TMDB') }}</p>
   {% for note in notes %}<p class="small text-warning-emphasis mb-1">⚠ {{ note }}</p>{% endfor %}
-  <p class="small mb-0"><a href="{{ url_for('pick', q=prompt, mode='search') }}">Buscar «{{ prompt }}» como título, actor o director</a></p>
+  <p class="small mb-0"><a href="{{ url_for('pick', q=prompt, mode='search') }}">{{ _('Buscar «{prompt}» como título, actor o director', prompt=prompt) }}</a></p>
 </section>
 <div class="d-flex flex-wrap align-items-center justify-content-between gap-2 mb-3">
-  <p class="text-muted mb-0" role="status">{{ result.total }} resultados</p>
+  <p class="text-muted mb-0" role="status">{{ _('{count} resultados', count=result.total) }}</p>
   {{ pager(result, pagination, compact=true) }}
 </div>
-{{ cards(result, 'movies', {}, empty='Ningún título del catálogo cumple lo que pediste. Prueba con una descripción más amplia.') }}
+{{ cards(result, 'movies', {}, empty=_('Ningún título del catálogo cumple lo que pediste. Prueba con una descripción más amplia.')) }}
 {{ pager(result, pagination) }}
 {% elif mode_used == 'search' %}
-<p class="small mb-3">Búsqueda por título, actor o director. <a href="{{ url_for('pick', q=prompt, mode='ai') }}">Pedírselo a la IA</a></p>
+<p class="small mb-3">{{ _('Búsqueda por título, actor o director.') }} <a href="{{ url_for('pick', q=prompt, mode='ai') }}">{{ _('Pedírselo a la IA') }}</a></p>
 {% for kind, found in classic.items() %}
 <section class="mb-4" aria-labelledby="pick-{{ kind }}">
-  <h2 id="pick-{{ kind }}" class="h5">{{ labels[kind] }} · {{ found.total }}</h2>
+  <h2 id="pick-{{ kind }}" class="h5">{{ _(labels[kind]) }} · {{ found.total }}</h2>
   {% if found.total %}
   {{ cards(found, kind, {}) }}
   {% if found.total > found['items']|length %}
-  <p class="mt-2"><a href="{{ url_for('listing', kind=kind, q=prompt, children='all', watched='all') }}">Ver los {{ found.total }} resultados en {{ labels[kind] }}</a></p>
+  <p class="mt-2"><a href="{{ url_for('listing', kind=kind, q=prompt, children='all', watched='all') }}">{{ _('Ver los {count} resultados en {kind}', count=found.total, kind=_(labels[kind])) }}</a></p>
   {% endif %}
   {% else %}
-  <p class="text-muted">Sin resultados.</p>
+  <p class="text-muted">{{ _('Sin resultados.') }}</p>
   {% endif %}
 </section>
 {% endfor %}

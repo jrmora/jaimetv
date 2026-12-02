@@ -37,7 +37,7 @@ window.jaimetvSpa.register(({ signal }) => {
     } catch (error) {
       if (request.signal.aborted) return;
       section.hidden = false;
-      errorBox.textContent = `No se pudieron cargar las recomendaciones. ${error.message}`;
+      errorBox.textContent = tr("No se pudieron cargar las recomendaciones. {error}", { error: error.message });
       errorBox.hidden = false;
       retry.hidden = false;
     } finally {

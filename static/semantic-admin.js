@@ -30,7 +30,7 @@ window.jaimetvSpa.register(({ signal }) => {
   function showCoverage(counts) {
     if (!counts) return;
     const percent = counts.total ? Math.floor(1000 * counts.indexed / counts.total) / 10 : 0;
-    coverage.textContent = `${counts.indexed} de ${counts.total} títulos indexados (${percent} %)`;
+    coverage.textContent = tr("{indexed} de {total} títulos indexados ({percent} %)", { indexed: counts.indexed, total: counts.total, percent });
     progress.hidden = false;
     progress.value = percent;
   }
@@ -49,9 +49,10 @@ window.jaimetvSpa.register(({ signal }) => {
         wasRunning = true;
         const done = state.processed || 0;
         const total = state.total || 0;
-        message(state.phase === "download" ? "Descargando y verificando el modelo de IA…" :
-          state.phase === "prepare" ? "Buscando títulos nuevos o cambiados…" :
-            `Indexando: ${done} de ${total} títulos${total ? ` (${Math.floor(100 * done / total)} %)` : ""}.`);
+        message(state.phase === "download" ? tr("Descargando y verificando el modelo de IA…") :
+          state.phase === "prepare" ? tr("Buscando títulos nuevos o cambiados…") :
+            total ? tr("Indexando: {done} de {total} títulos ({percent} %).", { done, total, percent: Math.floor(100 * done / total) }) :
+              tr("Indexando: {done} de {total} títulos.", { done, total }));
         timer = setTimeout(check, 2000);
         return;
       }
@@ -59,17 +60,17 @@ window.jaimetvSpa.register(({ signal }) => {
         if (state.reason) message(state.reason, !state.installed);
         else status.hidden = true;
       } else {
-        const done = `${state.processed || 0} de ${state.total || 0} títulos indexados en esta ejecución.`;
-        message(state.status === "failed" ? `Indexación detenida: ${state.error} ${done}` :
-          `${state.status === "cancelled" ? "Indexación cancelada." : "Indexación completada."} ${done}`,
-        state.status === "failed");
+        const done = tr("{done} de {total} títulos indexados en esta ejecución.", { done: state.processed || 0, total: state.total || 0 });
+        const outcome = state.status === "failed" ? tr("Indexación detenida: {error}", { error: state.error }) :
+          state.status === "cancelled" ? tr("Indexación cancelada.") : tr("Indexación completada.");
+        message(`${outcome} ${done}`, state.status === "failed");
       }
       if (wasRunning) {
         wasRunning = false;
         check(true);
       }
     } catch (error) {
-      message(`No se pudo consultar la indexación. ${error.message}`, true);
+      message(tr("No se pudo consultar la indexación. {error}", { error: error.message }), true);
     }
   }
 
@@ -78,7 +79,7 @@ window.jaimetvSpa.register(({ signal }) => {
     try {
       await request({ action: "start" });
     } catch (error) {
-      message(`No se pudo iniciar la indexación. ${error.message}`, true);
+      message(tr("No se pudo iniciar la indexación. {error}", { error: error.message }), true);
       start.disabled = false;
       return;
     }
@@ -88,9 +89,9 @@ window.jaimetvSpa.register(({ signal }) => {
     cancel.disabled = true;
     try {
       await request({ action: "cancel" });
-      message("Cancelación solicitada. Se detendrá después del título actual…");
+      message(tr("Cancelación solicitada. Se detendrá después del título actual…"));
     } catch (error) {
-      message(`No se pudo cancelar. ${error.message}`, true);
+      message(tr("No se pudo cancelar. {error}", { error: error.message }), true);
     } finally {
       cancel.disabled = false;
     }

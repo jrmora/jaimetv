@@ -11,32 +11,34 @@ import unicodedata
 from dataclasses import dataclass, field
 from datetime import date
 
+from i18n import N_, _
 from platforms import platform_name
 
 KINDS = ("movies", "series")
-KIND_LABELS = {"movies": "películas", "series": "series"}
+KIND_LABELS = {"movies": N_("películas"), "series": N_("series")}
 
 # concept: (prompt terms, movie genres, series genres), with TMDB genre names as stored in the catalog.
+# Concept names are shown to the user (translated with _(concept)).
 GENRES = {
-    "ciencia ficción": (("ciencia ficcion", "ciencia-ficcion", "sci-fi", "scifi"), ("Ciencia ficción",), ("Sci-Fi & Fantasy",)),
-    "fantasía": (("fantasia", "fantastica", "fantasticas", "fantastico", "fantasticos"), ("Fantasía",), ("Sci-Fi & Fantasy",)),
-    "comedia": (("comedia", "comedias", "comica", "comicas", "comico", "comicos", "humor"), ("Comedia",), ("Comedia",)),
-    "terror": (("terror", "horror", "miedo"), ("Terror",), ()),
-    "suspense": (("suspense", "suspenso", "thriller", "thrillers"), ("Suspense",), ()),
-    "misterio": (("misterio", "misterios"), ("Misterio",), ("Misterio",)),
-    "acción": (("accion",), ("Acción",), ("Action & Adventure",)),
-    "aventura": (("aventura", "aventuras"), ("Aventura",), ("Action & Adventure",)),
-    "animación": (("animacion", "animada", "animadas", "animado", "animados", "dibujos animados"), ("Animación",), ("Animación",)),
-    "documental": (("documental", "documentales"), ("Documental",), ("Documental",)),
-    "drama": (("drama", "dramas", "dramatica", "dramaticas", "dramatico", "dramaticos"), ("Drama",), ("Drama",)),
-    "romance": (("romance", "romantica", "romanticas", "romantico", "romanticos"), ("Romance",), ("Romance",)),
-    "crimen": (("crimen", "criminal", "policiaca", "policiacas", "policiaco", "policiacos", "policial", "policiales"), ("Crimen",), ("Crimen",)),
-    "bélica": (("belica", "belicas", "belico", "belicos", "de guerra"), ("Bélica",), ("War & Politics",)),
-    "historia": (("historica", "historicas", "historico", "historicos"), ("Historia",), ("Historia",)),
-    "western": (("western", "westerns", "del oeste", "vaqueros"), ("Western",), ("Western",)),
-    "familia": (("familiar", "familiares", "para toda la familia", "en familia"), ("Familia",), ("Familia",)),
-    "música": (("musical", "musicales"), ("Música",), ()),
-    "reality": (("reality show", "reality", "realities"), (), ("Reality",)),
+    N_("ciencia ficción"): (("ciencia ficcion", "ciencia-ficcion", "sci-fi", "scifi"), ("Ciencia ficción",), ("Sci-Fi & Fantasy",)),
+    N_("fantasía"): (("fantasia", "fantastica", "fantasticas", "fantastico", "fantasticos"), ("Fantasía",), ("Sci-Fi & Fantasy",)),
+    N_("comedia"): (("comedia", "comedias", "comica", "comicas", "comico", "comicos", "humor"), ("Comedia",), ("Comedia",)),
+    N_("terror"): (("terror", "horror", "miedo"), ("Terror",), ()),
+    N_("suspense"): (("suspense", "suspenso", "thriller", "thrillers"), ("Suspense",), ()),
+    N_("misterio"): (("misterio", "misterios"), ("Misterio",), ("Misterio",)),
+    N_("acción"): (("accion",), ("Acción",), ("Action & Adventure",)),
+    N_("aventura"): (("aventura", "aventuras"), ("Aventura",), ("Action & Adventure",)),
+    N_("animación"): (("animacion", "animada", "animadas", "animado", "animados", "dibujos animados"), ("Animación",), ("Animación",)),
+    N_("documental"): (("documental", "documentales"), ("Documental",), ("Documental",)),
+    N_("drama"): (("drama", "dramas", "dramatica", "dramaticas", "dramatico", "dramaticos"), ("Drama",), ("Drama",)),
+    N_("romance"): (("romance", "romantica", "romanticas", "romantico", "romanticos"), ("Romance",), ("Romance",)),
+    N_("crimen"): (("crimen", "criminal", "policiaca", "policiacas", "policiaco", "policiacos", "policial", "policiales"), ("Crimen",), ("Crimen",)),
+    N_("bélica"): (("belica", "belicas", "belico", "belicos", "de guerra"), ("Bélica",), ("War & Politics",)),
+    N_("historia"): (("historica", "historicas", "historico", "historicos"), ("Historia",), ("Historia",)),
+    N_("western"): (("western", "westerns", "del oeste", "vaqueros"), ("Western",), ("Western",)),
+    N_("familia"): (("familiar", "familiares", "para toda la familia", "en familia"), ("Familia",), ("Familia",)),
+    N_("música"): (("musical", "musicales"), ("Música",), ()),
+    N_("reality"): (("reality show", "reality", "realities"), (), ("Reality",)),
 }
 PLATFORM_ALIASES = {"prime video": "Amazon Prime Video", "amazon prime": "Amazon Prime Video", "disney+": "Disney Plus",
                     "apple tv+": "Apple TV", "paramount+": "Paramount Plus"}
@@ -49,15 +51,15 @@ SERIES_KEYWORDS = {
 # accent-free Spanish title/synopsis mentions the topic. Without this, the model confuses
 # "navidad" with "vacaciones" (holidays).
 THEMES = {
-    "navidad": (("navidad", "navidena", "navidenas", "navideno", "navidenos", "nochebuena", "papa noel", "santa claus"),
-                re.compile(r"christmas|santa claus|\bxmas\b"),
-                re.compile(r"\bnavid|\bnochebuena\b|\bpapa noel\b|\bsanta claus\b|\breyes magos\b")),
-    "halloween": (("halloween",), re.compile(r"halloween"), re.compile(r"\bhalloween\b")),
-    "zombis": (("zombi", "zombis", "zombie", "zombies"), re.compile(r"\bzombies?\b"), re.compile(r"\bzombi")),
-    "vampiros": (("vampiro", "vampiros", "vampira", "vampiras"), re.compile(r"\bvampires?\b"), re.compile(r"\bvampir")),
-    "superhéroes": (("superheroe", "superheroes", "superheroina", "superheroinas"),
-                    re.compile(r"superhero"), re.compile(r"\bsuperheroe|\bsuperheroina")),
-    "dinosaurios": (("dinosaurio", "dinosaurios"), re.compile(r"dinosaur"), re.compile(r"\bdinosaurio")),
+    N_("navidad"): (("navidad", "navidena", "navidenas", "navideno", "navidenos", "nochebuena", "papa noel", "santa claus"),
+                    re.compile(r"christmas|santa claus|\bxmas\b"),
+                    re.compile(r"\bnavid|\bnochebuena\b|\bpapa noel\b|\bsanta claus\b|\breyes magos\b")),
+    N_("halloween"): (("halloween",), re.compile(r"halloween"), re.compile(r"\bhalloween\b")),
+    N_("zombis"): (("zombi", "zombis", "zombie", "zombies"), re.compile(r"\bzombies?\b"), re.compile(r"\bzombi")),
+    N_("vampiros"): (("vampiro", "vampiros", "vampira", "vampiras"), re.compile(r"\bvampires?\b"), re.compile(r"\bvampir")),
+    N_("superhéroes"): (("superheroe", "superheroes", "superheroina", "superheroinas"),
+                        re.compile(r"superhero"), re.compile(r"\bsuperheroe|\bsuperheroina")),
+    N_("dinosaurios"): (("dinosaurio", "dinosaurios"), re.compile(r"dinosaur"), re.compile(r"\bdinosaurio")),
 }
 DECADES = {"veinte": 1920, "treinta": 1930, "cuarenta": 1940, "cincuenta": 1950, "sesenta": 1960,
            "setenta": 1970, "ochenta": 1980, "noventa": 1990}
@@ -124,36 +126,47 @@ class PromptFilters:
         return True
 
     def describe(self):
-        """What was understood, in Spanish, for the user interface."""
-        parts = [] if self.kinds == KINDS else [f"Tipo: {' y '.join(KIND_LABELS[kind] for kind in self.kinds) or 'ninguno'}"]
+        """What was understood, in the language of the request, for the user interface."""
+        parts = []
+        if self.kinds != KINDS:
+            parts.append(_("Tipo: {kinds}", kinds=kind_names(self.kinds)) if self.kinds else _("Tipo: ninguno"))
         if self.genres:
-            parts.append(f"Género: {', '.join(self.genres)}")
+            parts.append(_("Género: {genres}", genres=", ".join(_(concept) for concept in self.genres)))
         if self.excluded_genres:
-            parts.append(f"Sin: {', '.join(self.excluded_genres)}")
+            parts.append(_("Sin: {genres}", genres=", ".join(_(concept) for concept in self.excluded_genres)))
         if self.themes:
-            parts.append(f"Tema: {', '.join(self.themes)}")
+            parts.append(_("Tema: {themes}", themes=", ".join(_(theme) for theme in self.themes)))
         if self.providers or self.unknown_providers:
-            parts.append(f"Plataforma: {', '.join(self.providers + self.unknown_providers)}")
+            parts.append(_("Plataforma: {platforms}", platforms=", ".join(self.providers + self.unknown_providers)))
         if self.year_min is not None or self.year_max is not None:
             if self.year_min == self.year_max:
-                parts.append(f"Año: {self.year_min}")
+                parts.append(_("Año: {year}", year=self.year_min))
             elif self.year_max is None:
-                parts.append(f"Año: {self.year_min} o posterior")
+                parts.append(_("Año: {year} o posterior", year=self.year_min))
             elif self.year_min is None:
-                parts.append(f"Año: {self.year_max} o anterior")
+                parts.append(_("Año: {year} o anterior", year=self.year_max))
             else:
-                parts.append(f"Año: {self.year_min}–{self.year_max}")
-        if self.runtime_min is not None or self.runtime_max is not None:
-            low = f"desde {self.runtime_min} min" if self.runtime_min is not None else ""
-            high = f"hasta {self.runtime_max} min" if self.runtime_max is not None else ""
-            parts.append(f"Duración: {' '.join(part for part in (low, high) if part)}")
+                parts.append(_("Año: {start}–{end}", start=self.year_min, end=self.year_max))
+        if self.runtime_min is not None and self.runtime_max is not None:
+            parts.append(_("Duración: desde {low} min hasta {high} min", low=self.runtime_min, high=self.runtime_max))
+        elif self.runtime_min is not None:
+            parts.append(_("Duración: desde {low} min", low=self.runtime_min))
+        elif self.runtime_max is not None:
+            parts.append(_("Duración: hasta {high} min", high=self.runtime_max))
         if self.reference:
-            parts.append(f"Parecido a: {self.reference}")
+            parts.append(_("Parecido a: {reference}", reference=self.reference))
         if self.unseen:
-            parts.append("Solo no vistas")
+            parts.append(_("Solo no vistas"))
         if self.free_text:
-            parts.append(f"Ordenado por parecido con: «{self.query}»")
+            parts.append(_("Ordenado por parecido con: «{query}»", query=self.query))
         return parts
+
+
+def kind_names(kinds):
+    """Translated "películas", "series" or "películas y series" for a non-empty tuple of kinds."""
+    if set(kinds) >= set(KINDS):
+        return _("películas y series")
+    return _(KIND_LABELS[kinds[0]])
 
 
 def genre_names(concept, kind):
@@ -161,7 +174,7 @@ def genre_names(concept, kind):
 
 
 def has_theme(theme, keywords, text):
-    _, keyword_pattern, text_pattern = THEMES[theme]
+    __, keyword_pattern, text_pattern = THEMES[theme]
     return bool(text_pattern.search(text)) or any(
         keyword_pattern.search(word.casefold()) for word in keywords if isinstance(word, str))
 
@@ -258,12 +271,13 @@ def parse_prompt(prompt, platforms=()):
             consume(match)
             if before:
                 consume(before)
-    result.providers = list(dict.fromkeys(name for _, name in sorted(found)))
+    result.providers = list(dict.fromkeys(name for __, name in sorted(found)))
     for match in matches(r"\b(?:disponibles?|que (?:este|esten)(?: disponibles?)?)\s+en\s+(?:la plataforma\s+)?"
                          r"([^\W_][\w+ ]*?)" + END):
         name = original(match, 1)
         result.unknown_providers.append(name)
-        result.notes.append(f"No encontré la plataforma «{name}» en el catálogo; no hay títulos que mostrar con ella.")
+        result.notes.append(_("No encontré la plataforma «{name}» en el catálogo; no hay títulos que mostrar con ella.",
+                              name=name))
         consume(match)
 
     requested = set()
@@ -284,10 +298,10 @@ def parse_prompt(prompt, platforms=()):
         consume(match)
     if result.runtime_min is not None or result.runtime_max is not None:
         if "series" in requested:
-            result.notes.append("TMDB no indica la duración de las series; la duración solo se aplica a películas.")
+            result.notes.append(_("TMDB no indica la duración de las series; la duración solo se aplica a películas."))
         elif "series" in result.kinds:
             result.kinds = ("movies",)
-            result.notes.append("Solo las películas tienen duración en TMDB; se muestran solo películas.")
+            result.notes.append(_("Solo las películas tienen duración en TMDB; se muestran solo películas."))
 
     year_patterns = (
         (r"\b" + RELEASED + r"entre(?:\s+(?:el|los anos|el ano))?\s+" + YEAR + r"\s+y(?:\s+el)?\s+" + YEAR,
@@ -314,7 +328,7 @@ def parse_prompt(prompt, platforms=()):
             result.year_max = high if high is not None else result.year_max
             consume(match)
 
-    terms = {fold(term)[0]: concept for concept, (words, _, _) in GENRES.items() for term in words}
+    terms = {fold(term)[0]: concept for concept, (words, __, ___) in GENRES.items() for term in words}
     alternatives = "|".join(re.escape(term) for term in sorted(terms, key=len, reverse=True))
     for match in matches(r"\b(?:sin|nada de|excepto|que no sea(?:n)?(?:\s+de)?|no(?:\s+(?:muy|demasiado|tan))?)\s+"
                          r"(?:de\s+)?(" + alternatives + r")\b"):
@@ -322,14 +336,15 @@ def parse_prompt(prompt, platforms=()):
             result.excluded_genres.append(terms[match[1]])
         consume(match)
     for match in matches(r"\b((?:no|sin|nada(?:\s+de)?)\s+[^,.;!?]+?)(?=\s*(?:[,.;!?]|\by\b|\bpero\b|\bo\b|$))"):
-        result.notes.append(f"No puedo comprobar «{original(match, 1)}» con los datos del catálogo; no se tuvo en cuenta.")
+        result.notes.append(_("No puedo comprobar «{phrase}» con los datos del catálogo; no se tuvo en cuenta.",
+                              phrase=original(match, 1)))
         consume(match)
     for match in matches(r"\b(" + alternatives + r")\b"):
         if terms[match[1]] not in result.genres:
             result.genres.append(terms[match[1]])
         consume(match, keep=True)
 
-    theme_terms = {fold(term)[0]: theme for theme, (words, _, _) in THEMES.items() for term in words}
+    theme_terms = {fold(term)[0]: theme for theme, (words, __, ___) in THEMES.items() for term in words}
     theme_alternatives = "|".join(re.escape(term) for term in sorted(theme_terms, key=len, reverse=True))
     for match in matches(r"\b(" + theme_alternatives + r")\b"):
         if theme_terms[match[1]] not in result.themes:
@@ -342,11 +357,13 @@ def parse_prompt(prompt, platforms=()):
         for kind in missing:
             if kind in requested:
                 unfiltered_genre = True
-                result.notes.append(f"TMDB no clasifica {KIND_LABELS[kind]} como «{concept}»; se ordenan por parecido.")
+                result.notes.append(_("TMDB no clasifica {kind} como «{concept}»; se ordenan por parecido.",
+                                      kind=_(KIND_LABELS[kind]), concept=_(concept)))
             else:
                 result.kinds = tuple(value for value in result.kinds if value != kind)
-                result.notes.append(f"TMDB no clasifica {KIND_LABELS[kind]} como «{concept}»; se muestran solo "
-                                    f"{' y '.join(KIND_LABELS[value] for value in result.kinds) or 'otros tipos'}.")
+                result.notes.append(_("TMDB no clasifica {kind} como «{concept}»; se muestran solo {kinds}.",
+                                      kind=_(KIND_LABELS[kind]), concept=_(concept),
+                                      kinds=kind_names(result.kinds) if result.kinds else _("otros tipos")))
 
     residual = list(text)
     for start, end in removed:

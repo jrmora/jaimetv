@@ -5,6 +5,7 @@ const { readFileSync } = require("node:fs");
 const { join } = require("node:path");
 const { test } = require("node:test");
 const { runInNewContext } = require("node:vm");
+const { tr } = require("./spa-stub");
 
 const script = readFileSync(join(__dirname, "../static/watched.js"), "utf8");
 
@@ -27,6 +28,7 @@ function setup(response, banned = false, confirmed = true, watchlist = false) {
     querySelector: selector => selector === "button" ? button : errorBox,
   };
   runInNewContext(script, {
+    tr,
     document: {
       addEventListener(name, handler) { if (name === "submit") submit = handler; },
       dispatchEvent(event) { events.push(event.type); },

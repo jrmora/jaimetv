@@ -2,6 +2,7 @@ import threading
 
 import numpy as np
 
+from i18n import N_, error_message
 from semantic import SemanticUnavailable
 
 
@@ -43,7 +44,7 @@ class SemanticIndexer:
             try:
                 threading.Thread(target=self.run, name="semantic-index", daemon=True).start()
             except RuntimeError:
-                self.state.update(status="failed", error="No se pudo iniciar la indexación.")
+                self.state.update(status="failed", error=N_("No se pudo iniciar la indexación."))
                 self.logger.error("No se pudo iniciar el hilo de indexación IA.")
                 return False
         return True
@@ -80,7 +81,7 @@ class SemanticIndexer:
             self.update(status="cancelled" if self.cancelled.is_set() else "completed")
         except SemanticUnavailable as exc:
             self.logger.warning("Indexación IA detenida: %s", exc)
-            self.update(status="failed", error=str(exc))
+            self.update(status="failed", error=error_message(exc))
         except Exception:
             self.logger.exception("Error inesperado durante la indexación IA.")
-            self.update(status="failed", error="No se pudo completar la indexación. Los títulos ya indexados se conservan.")
+            self.update(status="failed", error=N_("No se pudo completar la indexación. Los títulos ya indexados se conservan."))

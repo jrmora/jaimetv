@@ -628,6 +628,22 @@ Abre <http://127.0.0.1:5000/> para entrar directamente en Películas.
 La barra superior incluye un botón con icono para entrar o salir de pantalla
 completa. También puedes salir con Esc. Se muestra en navegadores compatibles.
 
+### Idioma
+
+La interfaz está en español, inglés o francés; el selector de la barra superior
+cambia el idioma (por defecto, español) y lo guarda en la cookie `lang` durante un
+año. Los datos del catálogo (títulos, sinopsis, categorías IPTV) se quedan en
+español; los géneros TMDB sí se traducen. La consola de Administración, la
+documentación de la API y la comprensión de las peticiones de Pick film with AI
+siguen solo en español.
+
+Los textos se escriben en español en el código y se marcan con `_("…")` (Python y
+plantillas), `N_("…")` (constantes) o `tr("…")` (JavaScript), con marcadores
+`{nombre}` para los valores. `translations/en.json` y `translations/fr.json` asocian
+cada texto español a su traducción; si falta una, se muestra en español.
+`tests/test_i18n.py` falla si un texto marcado no tiene traducción en los dos
+idiomas, si una traducción ya no se usa o si los marcadores no coinciden.
+
 En tablets y móviles (menos de 1200 px), los filtros se pliegan inicialmente:
 toca «Filtros» para abrirlos o cerrarlos. En tablets de 600–899 px se muestran
 cuatro tarjetas por fila; de 900–1199 px, cinco. En escritorio se conserva

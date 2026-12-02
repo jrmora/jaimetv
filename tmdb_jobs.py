@@ -1,5 +1,6 @@
 import threading
 
+from i18n import N_, error_message
 from tmdb import COUNTRY, TMDBClient, TMDBError, enrich
 
 
@@ -39,7 +40,7 @@ class TMDBBatch:
                     name="tmdb-batch", daemon=True,
                 ).start()
             except RuntimeError:
-                self.state.update(status="failed", error="No se pudo iniciar el proceso de TMDB.")
+                self.state.update(status="failed", error=N_("No se pudo iniciar el proceso de TMDB."))
                 self.logger.error("No se pudo iniciar el hilo TMDB.")
                 raise TMDBError(self.state["error"]) from None
         return True
@@ -71,7 +72,7 @@ class TMDBBatch:
                     or not item["provider_name"].strip() or len(item["provider_name"]) > 200
                     for item in entries
                 ):
-                    raise TMDBError("TMDB devolvió un directorio de plataformas inválido.")
+                    raise TMDBError(N_("TMDB devolvió un directorio de plataformas inválido."))
                 directories[catalog_kind] = [item["provider_name"] for item in entries]
             if self.cancelled.is_set():
                 self.update(status="cancelled")
@@ -92,8 +93,8 @@ class TMDBBatch:
             self.update(status="cancelled" if self.cancelled.is_set() else "completed")
         except TMDBError as exc:
             self.logger.warning("Proceso TMDB detenido: %s", exc)
-            self.update(status="failed", error=str(exc))
+            self.update(status="failed", error=error_message(exc))
         except Exception:
             # Suppress exception details that could include credential-bearing URLs.
             self.logger.error("Error inesperado durante el proceso por lotes de TMDB.")
-            self.update(status="failed", error="No se pudo completar el lote TMDB. Los resultados ya guardados se conservan.")
+            self.update(status="failed", error=N_("No se pudo completar el lote TMDB. Los resultados ya guardados se conservan."))

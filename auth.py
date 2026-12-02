@@ -9,6 +9,8 @@ from pathlib import Path
 from flask import abort, jsonify, redirect, render_template, request, session, url_for
 from werkzeug.security import check_password_hash
 
+from i18n import _
+
 
 def configure_auth(app):
     configured_path = os.environ.get("IPTV_AUTH_PATH")
@@ -54,10 +56,10 @@ def configure_auth(app):
 
     @app.before_request
     def require_login():
-        if request.endpoint in {"login", "static"} or authenticated():
+        if request.endpoint in {"login", "static", "set_language", "i18n_messages"} or authenticated():
             return None
         if request.path.startswith("/api/") or request.method != "GET":
-            return jsonify(error="Inicia sesión para continuar.", login_url=url_for("login")), 401
+            return jsonify(error=_("Inicia sesión para continuar."), login_url=url_for("login")), 401
         return redirect(url_for("login"))
 
     @app.context_processor
@@ -72,14 +74,14 @@ def configure_auth(app):
             token = request.form.get("csrf", "")
             expected = session.get("sync_csrf")
             if not expected or not token.isascii() or not secrets.compare_digest(token, expected):
-                abort(400, description="La sesión ha caducado. Recarga la página.")
+                abort(400, description=_("La sesión ha caducado. Recarga la página."))
             with lock:
                 now = time.monotonic()
                 while failures and now - failures[0] >= 60:
                     failures.popleft()
                 if len(failures) >= 10:
                     response = app.make_response((
-                        render_template("login.html", error="Demasiados intentos. Espera un minuto."),
+                        render_template("login.html", error=_("Demasiados intentos. Espera un minuto.")),
                         429,
                     ))
                     response.headers["Retry-After"] = "60"
@@ -95,7 +97,7 @@ def configure_auth(app):
                     return redirect(url_for("listing", kind="movies"), code=303)
                 failures.append(now)
             app.logger.warning("Intento de inicio de sesión rechazado.")
-            error = "Usuario o contraseña incorrectos."
+            error = _("Usuario o contraseña incorrectos.")
             status = 401
         return render_template("login.html", error=error), status
 
@@ -104,6 +106,6 @@ def configure_auth(app):
         token = request.form.get("csrf", "")
         expected = session.get("sync_csrf")
         if not expected or not token.isascii() or not secrets.compare_digest(token, expected):
-            abort(400, description="La sesión ha caducado. Recarga la página.")
+            abort(400, description=_("La sesión ha caducado. Recarga la página."))
         session.clear()
         return redirect(url_for("login"), code=303)

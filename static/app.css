@@ -108,6 +108,7 @@ td { overflow-wrap: anywhere; }
   .catalog-sidebar:not([open]) > summary { min-height: 44px; align-content: center; font-size: 1rem; }
   .catalog-layout { gap: 1rem; }
 }
+#language-select { width: auto; min-height: 38px; }
 @media (min-width: 600px) and (max-width: 1199.98px) {
   .navbar > .container { max-width: none; flex-wrap: nowrap !important; gap: 0.5rem !important; }
   .navbar-brand { margin-right: 0.5rem; flex-shrink: 0; }
@@ -127,6 +128,7 @@ td { overflow-wrap: anywhere; }
   .site-nav-links { order: 2; flex: 0 0 100%; flex-wrap: nowrap !important; overflow-x: auto; gap: 1rem !important; }
   .site-nav-links .nav-link { flex-shrink: 0; white-space: nowrap; min-height: 44px; display: flex; align-items: center; }
   #fullscreen-toggle { min-width: 44px; min-height: 44px; }
+  #language-select { min-height: 44px; }
   .catalog-page { padding-top: 1rem !important; }
   .catalog-layout { margin-top: 1rem !important; gap: 0.75rem; }
   .catalog-sidebar { padding: 0.5rem 0.75rem !important; }

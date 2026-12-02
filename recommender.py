@@ -14,6 +14,7 @@ import time
 import numpy as np
 
 from catalog import record_timing
+from i18n import N_, _, translated
 from prompt_filters import KINDS, fold, genre_concepts, parse_prompt, reference_concepts
 from semantic import DIMENSIONS, SemanticUnavailable
 from tmdb import TMDBError
@@ -31,25 +32,27 @@ REQUEST_WORDS = set("""quiero quisiera busco buscando dame recomiendame recomien
 muestrame ensename algo alguna algun alguno ver mirar""".split())
 # Shown on the empty Pick film with AI page, one group per capability. Each was checked on the real
 # catalog; "search" examples must go to the classic search, the others to the AI (see test_pick).
+# Titles and descriptions are translated where they are shown; the prompts stay in Spanish, the only
+# language the prompt parser understands.
 PROMPT_EXAMPLES = [
-    ("Género y tipo", "Filtra por películas o series y por géneros, también excluyéndolos.", "ai",
+    (N_("Género y tipo"), N_("Filtra por películas o series y por géneros, también excluyéndolos."), "ai",
      ["Series de ciencia ficción", "Comedia romántica sin drama", "Un thriller de crimen"]),
-    ("Plataforma", "Solo lo que está en tus plataformas de suscripción.", "ai",
+    (N_("Plataforma"), N_("Solo lo que está en tus plataformas de suscripción."), "ai",
      ["Series de ciencia ficción en Netflix", "Películas de acción en Prime Video", "Comedias en Disney+"]),
-    ("Época y duración", "Años, décadas y duración máxima o mínima.", "ai",
+    (N_("Época y duración"), N_("Años, décadas y duración máxima o mínima."), "ai",
      ["Comedias de los 90 de menos de hora y media", "Series estrenadas después de 2020",
       "Un western clásico de antes de 1970"]),
-    ("Temas", "Navidad, Halloween, vampiros, zombis, superhéroes, dinosaurios…", "ai",
+    (N_("Temas"), N_("Navidad, Halloween, vampiros, zombis, superhéroes, dinosaurios…"), "ai",
      ["Comedias de navidad", "Series de vampiros", "Películas de superhéroes", "Algo con dinosaurios"]),
-    ("Describe lo que te apetece", "La IA compara tu descripción con la sinopsis de cada título.", "ai",
+    (N_("Describe lo que te apetece"), N_("La IA compara tu descripción con la sinopsis de cada título."), "ai",
      ["Una película de misterio con un ambiente oscuro", "Un documental sobre el espacio",
       "Una historia de amor que haga llorar", "Una película sobre un robo perfecto"]),
-    ("Parecido a un título", "También con títulos de Latinoamérica; la saga se excluye.", "ai",
+    (N_("Parecido a un título"), N_("También con títulos de Latinoamérica; la saga se excluye."), "ai",
      ["Algo parecido a Shrek", "Parecido a Juego de tronos", "Parecido a Stranger Things",
       "Parecido a volver al futuro"]),
-    ("Lo que no has visto", "Usa tus marcas de «visto».", "ai",
+    (N_("Lo que no has visto"), N_("Usa tus marcas de «visto»."), "ai",
      ["Películas de superhéroes que no he visto", "Comedias de navidad que no he visto"]),
-    ("Búsqueda clásica", "Un nombre corto busca por título, actor o director.", "search",
+    (N_("Búsqueda clásica"), N_("Un nombre corto busca por título, actor o director."), "search",
      ["Tom Hanks", "Christopher Nolan", "Matrix"]),
 ]
 
@@ -236,29 +239,33 @@ class Recommender:
         wants_similarity = bool(filters.reference or filters.free_text)
         reason = self.encoder.unavailable_reason() if wants_similarity else None
         if wants_similarity and not reason and not catalog.indexed.any():
-            reason = "El índice de IA todavía no existe."
+            reason = N_("El índice de IA todavía no existe.")
         understood = filters.describe()
         if filters.reference:
             wanted = fold(filters.reference)[0]
             found = [index for index, names in enumerate(catalog.names) if wanted in names]
             position = max(found, key=lambda index: catalog.votes[index]) if found else None
-            missing = f"No encontré «{filters.reference}» en el catálogo."
+            missing = _("No encontré «{title}» en el catálogo.", title=filters.reference)
             # Saga: titles containing the reference's name; via TMDB, also the typed name and TMDB's other answers.
             typed_names, saga_positions = [], set()
             if position is None and self.title_lookup:
                 tmdb = self.title_lookup(filters.reference)
-                position = next((catalog.positions[(kind, tmdb_id)] for kind, tmdb_id, _ in tmdb or []
+                position = next((catalog.positions[(kind, tmdb_id)] for kind, tmdb_id, __ in tmdb or []
                                  if (kind, tmdb_id) in catalog.positions), None)
                 if position is not None:
                     typed_names.append(wanted)
-                    saga_positions = {catalog.positions[(kind, tmdb_id)] for kind, tmdb_id, _ in tmdb
+                    saga_positions = {catalog.positions[(kind, tmdb_id)] for kind, tmdb_id, __ in tmdb
                                       if (kind, tmdb_id) in catalog.positions}
-                    understood = [f"Parecido a: {catalog.titles[position]['titles'][0]} (buscaste «{filters.reference}»)"
-                                  if part == f"Parecido a: {filters.reference}" else part for part in understood]
+                    typed = _("Parecido a: {reference}", reference=filters.reference)
+                    found_as = _("Parecido a: {title} (buscaste «{reference}»)",
+                                 title=catalog.titles[position]["titles"][0], reference=filters.reference)
+                    understood = [found_as if part == typed else part for part in understood]
                 elif tmdb:
-                    missing = f"«{filters.reference}» ({tmdb[0][2]}) está en TMDB, pero no en tu catálogo."
+                    missing = _("«{title}» ({tmdb_title}) está en TMDB, pero no en tu catálogo.",
+                                title=filters.reference, tmdb_title=tmdb[0][2])
                 elif tmdb is None:
-                    missing = f"No encontré «{filters.reference}» en el catálogo y no se pudo consultar TMDB a tiempo."
+                    missing = _("No encontré «{title}» en el catálogo y no se pudo consultar TMDB a tiempo.",
+                                title=filters.reference)
             if position is None:
                 notes.append(missing)
                 mask[:] = False
@@ -274,18 +281,18 @@ class Recommender:
                 if not reason and catalog.indexed[position]:
                     order, scores = "similar", self.similar_scores(catalog, position, genres)
                 elif not reason:
-                    reason = "Ese título todavía no está indexado."
+                    reason = N_("Ese título todavía no está indexado.")
         elif filters.free_text and not reason:
             # Popularity keeps obscure titles with a few votes from outranking well-known ones.
             order, scores = "similar", (catalog.matrix @ self.encoder.encode(filters.query)
                                         + POPULARITY_WEIGHT * catalog.popularity)
         if reason and wants_similarity:
-            notes.append(f"{reason} Se muestran los más votados que cumplen lo demás.")
+            notes.append(_("{reason} Se muestran los más votados que cumplen lo demás.", reason=translated(reason)))
         if order == "similar":
             mask &= catalog.described & catalog.indexed
             missing = int((~catalog.indexed).sum())
             if missing:
-                notes.append(f"Hay {missing} títulos sin indexar todavía; no se comparan por parecido.")
+                notes.append(_("Hay {count} títulos sin indexar todavía; no se comparan por parecido.", count=missing))
 
         candidates = np.flatnonzero(mask)
         ranked = candidates[np.argsort(-scores[candidates], kind="stable")]

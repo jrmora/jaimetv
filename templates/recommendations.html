@@ -3,18 +3,18 @@
 <div class="catalog-grid">
   {% for item in items %}
   <article class="catalog-card border rounded bg-body overflow-hidden{% if item.unavailable %} is-unavailable{% endif %}">
-    <a class="poster-link" href="{{ url_for('detail', kind=kind, id=item.id) }}" aria-label="Ver ficha de {{ item.name }}">
+    <a class="poster-link" href="{{ url_for('detail', kind=kind, id=item.id) }}" aria-label="{{ _('Ver ficha de {name}', name=item.name) }}">
       {% if item.poster_url %}
-      <img class="catalog-poster" src="{{ item.poster_url }}" alt="Portada de {{ item.name }}" loading="lazy" referrerpolicy="no-referrer">
-      <span class="poster-placeholder" hidden>No se pudo cargar la portada.</span>
+      <img class="catalog-poster" src="{{ item.poster_url }}" alt="{{ _('Portada de {name}', name=item.name) }}" loading="lazy" referrerpolicy="no-referrer">
+      <span class="poster-placeholder" hidden>{{ _('No se pudo cargar la portada.') }}</span>
       {% else %}
-      <span class="poster-placeholder">Sin portada</span>
+      <span class="poster-placeholder">{{ _('Sin portada') }}</span>
       {% endif %}
     </a>
     <div class="p-3">
       <h3 class="h6 mb-1"><a class="text-body text-decoration-none" href="{{ url_for('detail', kind=kind, id=item.id) }}">{{ item.name }}</a></h3>
-      {% if item.unavailable %}<p class="mb-1"><span class="badge text-bg-danger" title="El proveedor ya no ofrece este título">Ya no disponible</span></p>{% endif %}
-      {% if item.get('version_count', 1) > 1 %}<p class="mb-1"><span class="badge text-bg-secondary">{{ item.version_count }} versiones</span></p>{% endif %}
+      {% if item.unavailable %}<p class="mb-1"><span class="badge text-bg-danger" title="{{ _('El proveedor ya no ofrece este título') }}">{{ _('Ya no disponible') }}</span></p>{% endif %}
+      {% if item.get('version_count', 1) > 1 %}<p class="mb-1"><span class="badge text-bg-secondary">{{ _('{count} versiones', count=item.version_count) }}</span></p>{% endif %}
       {% if item.year %}<p class="small text-muted mb-0">{{ item.year }}</p>{% endif %}
       <div class="d-flex flex-wrap gap-2">
       {{ banned_button(item.id, false, sync_csrf, {}, icon_only=true, kind=kind) }}

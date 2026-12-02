@@ -1,24 +1,24 @@
 {% from "watched.html" import watched_button, banned_button, watchlist_button %}
-{% macro cards(result, kind, filters, empty='No hay resultados. Cambia los filtros o sincroniza el catálogo.') %}
+{% macro cards(result, kind, filters, empty=none) %}
 <div class="catalog-grid">
   {% for item in result['items'] %}
   {# Mixed lists (Pick film with AI) give each card its own kind. #}
   {% set item_kind = item.kind or kind %}
   <article class="catalog-card border rounded bg-body overflow-hidden{% if item.unavailable %} is-unavailable{% endif %}">
-    <a class="poster-link" href="{{ url_for('detail', kind=item_kind, id=item.id, **filters) }}" aria-label="Ver ficha de {{ item.name }}">
+    <a class="poster-link" href="{{ url_for('detail', kind=item_kind, id=item.id, **filters) }}" aria-label="{{ _('Ver ficha de {name}', name=item.name) }}">
       {% if item.poster_url %}
-      <img class="catalog-poster" src="{{ item.poster_url }}" alt="Portada de {{ item.name }}" loading="lazy" referrerpolicy="no-referrer">
-      <span class="poster-placeholder" hidden>No se pudo cargar la portada.</span>
+      <img class="catalog-poster" src="{{ item.poster_url }}" alt="{{ _('Portada de {name}', name=item.name) }}" loading="lazy" referrerpolicy="no-referrer">
+      <span class="poster-placeholder" hidden>{{ _('No se pudo cargar la portada.') }}</span>
       {% else %}
-      <span class="poster-placeholder">Sin portada</span>
+      <span class="poster-placeholder">{{ _('Sin portada') }}</span>
       {% endif %}
       {% if filters.get('my_services') != 2 and item.service_icons %}
-      <span class="card-services" aria-label="Disponible en mis servicios">
+      <span class="card-services" aria-label="{{ _('Disponible en mis servicios') }}">
         {% for service in item.service_icons %}
         <span class="d-inline-flex align-items-center" title="{{ service.name }}">
           {% if service.filename %}
           <img class="card-service-logo rounded" src="{{ url_for('static', filename=service.filename) }}" alt="{{ service.name }}" loading="lazy">
-          <span class="small" hidden>{{ service.name }} (icono no disponible)</span>
+          <span class="small" hidden>{{ _('{name} (icono no disponible)', name=service.name) }}</span>
           {% else %}
           <span class="badge text-bg-secondary text-wrap">{{ service.name }}</span>
           {% endif %}
@@ -30,20 +30,20 @@
     <div class="p-3">
       <h2 class="h6 mb-2"><a class="text-body text-decoration-none" href="{{ url_for('detail', kind=item_kind, id=item.id, **filters) }}">{{ item.name }}</a></h2>
       {% if item.kind %}
-      <p class="mb-2"><span class="badge text-bg-light border">{{ 'Película' if item.kind == 'movies' else 'Serie' }}</span></p>
+      <p class="mb-2"><span class="badge text-bg-light border">{{ _('Película') if item.kind == 'movies' else _('Serie') }}</span></p>
       {% endif %}
       {% if item.unavailable %}
-      <p class="mb-2"><span class="badge text-bg-danger" title="El proveedor ya no ofrece este título">Ya no disponible</span></p>
+      <p class="mb-2"><span class="badge text-bg-danger" title="{{ _('El proveedor ya no ofrece este título') }}">{{ _('Ya no disponible') }}</span></p>
       {% endif %}
       {% if item.get('version_count', 1) > 1 %}
-      <p class="mb-2"><span class="badge text-bg-secondary">{{ item.version_count }} versiones</span></p>
+      <p class="mb-2"><span class="badge text-bg-secondary">{{ _('{count} versiones', count=item.version_count) }}</span></p>
       {% endif %}
-      <p class="small text-muted mb-1">{{ item.year or '—' }} · {{ item.genre or 'Sin géneros TMDB' }}</p>
+      <p class="small text-muted mb-1">{{ item.year or '—' }} · {% if item.genre %}{% for genre in item.genre.split(', ') %}{{ _(genre) }}{{ ', ' if not loop.last }}{% endfor %}{% else %}{{ _('Sin géneros TMDB') }}{% endif %}</p>
       <div class="d-flex align-items-center justify-content-between">
         <span class="small">TMDB: {{ item.rating|string + '/10' if item.rating is not none else '—' }}</span>
       </div>
       {% if item.rating is not none %}
-      <p class="small text-muted mb-1">{{ item.votes }} votos{% if item.votes < 100 %} · Pocos votos{% endif %}</p>
+      <p class="small text-muted mb-1">{{ _('{count} votos', count=item.votes) }}{% if item.votes < 100 %} · {{ _('Pocos votos') }}{% endif %}</p>
       {% endif %}
       <div class="d-flex flex-wrap align-items-center gap-2">
       {{ watched_button(item.id, item.watched, sync_csrf, filters, icon_only=true, kind=item_kind) }}
@@ -53,19 +53,19 @@
     </div>
   </article>
   {% else %}
-  <p class="text-muted">{{ empty }}</p>
+  <p class="text-muted">{{ empty or _('No hay resultados. Cambia los filtros o sincroniza el catálogo.') }}</p>
   {% endfor %}
 </div>
 {% endmacro %}
 {% macro pager(result, links, compact=false) %}
 {% if result.total %}
-<nav class="card-pagination d-flex flex-wrap align-items-center gap-2 {{ 'ms-auto' if compact else 'my-4' }}" aria-label="Páginas del catálogo">
-  <span class="text-muted me-2">Página {{ result.page }} de {{ result.pages }}{% if not compact %} · {{ result.total }} resultados{% endif %}</span>
+<nav class="card-pagination d-flex flex-wrap align-items-center gap-2 {{ 'ms-auto' if compact else 'my-4' }}" aria-label="{{ _('Páginas del catálogo') }}">
+  <span class="text-muted me-2">{{ _('Página {page} de {total}', page=result.page, total=result.pages) }}{% if not compact %} · {{ _('{count} resultados', count=result.total) }}{% endif %}</span>
   {% for link in links %}
     {% if link.url %}
-    <a class="btn btn-sm {{ 'btn-primary' if link.current else 'btn-outline-secondary' }}{% if link.label|string not in ['Anterior', 'Siguiente'] and not link.current %} pagination-extra{% endif %}" href="{{ link.url }}" {% if link.current %}aria-current="page"{% endif %}>{{ link.label }}</a>
+    <a class="btn btn-sm {{ 'btn-primary' if link.current else 'btn-outline-secondary' }}{% if (link.label|string).isdigit() and not link.current %} pagination-extra{% endif %}" href="{{ link.url }}" {% if link.current %}aria-current="page"{% endif %}>{{ _(link.label|string) }}</a>
     {% else %}
-    <span class="btn btn-sm btn-outline-secondary disabled" aria-disabled="true">{{ link.label }}</span>
+    <span class="btn btn-sm btn-outline-secondary disabled" aria-disabled="true">{{ _(link.label|string) }}</span>
     {% endif %}
   {% endfor %}
 </nav>

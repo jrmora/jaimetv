@@ -12,6 +12,12 @@ from contextlib import closing
 from pathlib import Path
 
 
+def N_(text):
+    """Marks a status message for translation (the app translates it when it shows it). Defined here rather
+    than imported from i18n so that a broken translation file can never stop the deployment worker."""
+    return text
+
+
 def write_state(directory, **values):
     directory.mkdir(mode=0o700, parents=True, exist_ok=True)
     previous = read_state(directory)
@@ -45,15 +51,15 @@ def deploy():
     state.mkdir(mode=0o700, parents=True, exist_ok=True)
     with (state / "deploy.lock").open("w") as lock:
         fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
-        write_state(state, status="running", message="Descargando la última versión.")
+        write_state(state, status="running", message=N_("Descargando la última versión."))
         try:
             run("git", "fetch", "origin", "main", cwd=repository)
             revision = run("git", "rev-parse", "origin/main", cwd=repository).strip()
             if (state / "revision").exists() and (state / "revision").read_text().strip() == revision:
-                write_state(state, status="completed", message="La aplicación ya está actualizada.", revision=revision)
+                write_state(state, status="completed", message=N_("La aplicación ya está actualizada."), revision=revision)
                 return
             if run("git", "status", "--porcelain", cwd=repository).strip():
-                raise RuntimeError("El repositorio de despliegue tiene cambios locales.")
+                raise RuntimeError(N_("El repositorio de despliegue tiene cambios locales."))
             run("git", "merge", "--ff-only", "origin/main", cwd=repository)
             with tempfile.TemporaryDirectory(dir=state) as temporary:
                 staging = Path(temporary)
@@ -63,14 +69,14 @@ def deploy():
                     for entry in bundle.getmembers():
                         path = Path(entry.name)
                         if path.is_absolute() or ".." in path.parts or not (entry.isfile() or entry.isdir()):
-                            raise RuntimeError("El archivo de despliegue contiene rutas no permitidas.")
+                            raise RuntimeError(N_("El archivo de despliegue contiene rutas no permitidas."))
                         if any(part.startswith(".") for part in path.parts) and entry.name != ".gitignore":
-                            raise RuntimeError("El despliegue contiene archivos ocultos no permitidos.")
+                            raise RuntimeError(N_("El despliegue contiene archivos ocultos no permitidos."))
                         if path.suffix in {".db", ".key", ".pem"} or entry.name.endswith(".local.json"):
-                            raise RuntimeError("El despliegue contiene archivos privados no permitidos.")
+                            raise RuntimeError(N_("El despliegue contiene archivos privados no permitidos."))
                     bundle.extractall(staging / "code", filter="data")
                 code = staging / "code"
-                write_state(state, status="running", message="Preparando y probando la nueva versión.")
+                write_state(state, status="running", message=N_("Preparando y probando la nueva versión."))
                 run("python3", "-m", "venv", str(staging / "venv"))
                 python = staging / "venv/bin/python"
                 run(str(python), "-m", "pip", "install", "-r", str(code / "requirements.txt"), "gunicorn>=23,<24")
@@ -80,7 +86,7 @@ def deploy():
                 subprocess.run(
                     [str(python), "-m", "unittest", "test_vod_only", "test_tmdb_filters", "test_tmdb_people",
                      "test_movie_versions", "test_title_index", "test_kids_categories", "test_performance", "test_database_concurrency", "test_recommendations", "test_watchlist", "test_trailer_player", "test_admin", "test_auth", "test_updater",
-                     "test_web_sync", "test_watched", "test_banned", "test_prompt_filters", "test_semantic", "test_semantic_index", "test_recommender", "test_pick"],
+                     "test_web_sync", "test_watched", "test_banned", "test_prompt_filters", "test_semantic", "test_semantic_index", "test_recommender", "test_pick", "test_i18n"],
                     cwd=code, env=test_env, check=True, capture_output=True, timeout=900,
                 )
                 # The existing virtualenv path must stay stable for systemd and its scripts.
@@ -98,9 +104,9 @@ def deploy():
                 if any(path.is_absolute() or ".." in path.parts or path.name.endswith(".local.json")
                        or path.suffix in {".db", ".key", ".pem"} or path.name == "services.json"
                        for path in removed):
-                    raise RuntimeError("El manifiesto anterior contiene rutas no permitidas.")
+                    raise RuntimeError(N_("El manifiesto anterior contiene rutas no permitidas."))
                 installed = []
-                write_state(state, status="running", message="Instalando la versión y reiniciando el servicio.")
+                write_state(state, status="running", message=N_("Instalando la versión y reiniciando el servicio."))
                 try:
                     run("sudo", "-n", "/usr/bin/systemctl", "stop", "catalogo-iptv")
                     with closing(sqlite3.connect(target / "catalog.db")) as source:
@@ -140,12 +146,12 @@ def deploy():
                         "-r", str(backup / "installed-requirements.txt"))
                     run("sudo", "-n", "/usr/bin/systemctl", "restart", "catalogo-iptv")
                     verify_health()
-                    raise RuntimeError("La actualización falló. Se restauró el código anterior.") from None
+                    raise RuntimeError(N_("La actualización falló. Se restauró el código anterior.")) from None
                 (state / "revision").write_text(revision)
                 manifest.write_text(json.dumps([str(path) for path in files]))
-                write_state(state, status="completed", message="Aplicación actualizada.", revision=revision)
+                write_state(state, status="completed", message=N_("Aplicación actualizada."), revision=revision)
         except (OSError, ValueError, sqlite3.Error, tarfile.TarError, subprocess.SubprocessError, RuntimeError) as exc:
-            message = str(exc) if isinstance(exc, RuntimeError) else "La actualización falló. Revisa journalctl -u jaimetv-update."
+            message = str(exc) if isinstance(exc, RuntimeError) else N_("La actualización falló. Revisa journalctl -u jaimetv-update.")
             write_state(state, status="failed", message=message)
             raise RuntimeError(message) from None
 
@@ -161,7 +167,7 @@ def verify_health():
                     return
         except (OSError, urllib.error.URLError):
             time.sleep(1)
-    raise RuntimeError("La aplicación no respondió después del reinicio.")
+    raise RuntimeError(N_("La aplicación no respondió después del reinicio."))
 
 
 if __name__ == "__main__":

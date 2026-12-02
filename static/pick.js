@@ -10,7 +10,7 @@ window.jaimetvSpa.register(({ root, signal }) => {
   function busy(value) {
     submit.disabled = value;
     spinner.hidden = !value;
-    status.textContent = value ? "Buscando…" : "";
+    status.textContent = value ? tr("Buscando…") : "";
   }
   form.addEventListener("submit", () => {
     const prompt = form.querySelector("#pick-prompt");

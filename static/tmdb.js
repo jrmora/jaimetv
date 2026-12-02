@@ -83,9 +83,9 @@ window.jaimetvSpa.register(() => {
       document.dispatchEvent(new Event("tmdb-updated"));
       if (manual !== null) manualForm.reset();
     } catch (error) {
-      errorBox.textContent = `No se pudo consultar TMDB. ${error.message}`;
+      errorBox.textContent = tr("No se pudo consultar TMDB. {error}", { error: error.message });
       errorBox.hidden = false;
-      if (content.textContent.includes("Consultando TMDB")) content.replaceChildren();
+      if (content.textContent.includes(tr("Consultando TMDB…"))) content.replaceChildren();
       if (providerMetadata && !content.childElementCount) providerMetadata.hidden = false;
     } finally {
       busy = false;

@@ -5,6 +5,7 @@ const assert = require("node:assert/strict");
 const fs = require("node:fs");
 const vm = require("node:vm");
 const path = require("node:path");
+const { tr } = require("./spa-stub");
 
 function setup(enabled = true, failure = false) {
   const elements = {};
@@ -33,7 +34,7 @@ function setup(enabled = true, failure = false) {
       handlers.fullscreenchange();
     },
   };
-  vm.runInNewContext(fs.readFileSync(path.join(__dirname, "../static/fullscreen.js"), "utf8"), { document });
+  vm.runInNewContext(fs.readFileSync(path.join(__dirname, "../static/fullscreen.js"), "utf8"), { document, tr });
   return { elements, document, handlers, button: elements["#fullscreen-toggle"] };
 }
 

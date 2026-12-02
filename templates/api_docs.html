@@ -5,7 +5,7 @@
 {% endblock %}
 {% block page_heading %}API{% endblock %}
 {% block content %}
-<p>Documentación interactiva de las rutas JSON de JaimeTV.</p>
+<p>{{ _('Documentación interactiva de las rutas JSON de JaimeTV.') }}</p>
 <div id="swagger-ui"
      data-spec-url="{{ url_for('openapi_spec') }}"
      data-sync-csrf="{{ sync_csrf }}"
