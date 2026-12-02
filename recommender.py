@@ -59,6 +59,7 @@ class Catalog:
         self.names = [[fold(name)[0] for name in entry["titles"]] for entry in self.titles]
         self.concepts = [genre_concepts(entry["kind"], entry["genres"]) for entry in self.titles]
         self.keywords = [{word.casefold() for word in entry["keywords"]} for entry in self.titles]
+        self.texts = [fold(entry["text"])[0] for entry in self.titles]
         # 0 for no votes, about 1 for 10 000 votes.
         self.popularity = np.log10(self.votes + 1) / 4
         self.platforms = sorted({name for entry in self.titles for name in entry["providers"]})
@@ -139,7 +140,7 @@ class Recommender:
                 watched.update(catalog.records.get((kind, record_id)) for record_id in self.store.watched_record_ids(kind))
         mask = catalog.latin & np.array([
             filters.matches(entry["kind"], entry["genres"], entry["providers"], entry["year"], entry["runtime"],
-                            watched=index in watched, keywords=entry["keywords"])
+                            watched=index in watched, keywords=entry["keywords"], text=catalog.texts[index])
             for index, entry in enumerate(catalog.titles)], dtype=bool)
 
         order, reference, scores = "votes", None, catalog.votes
@@ -166,7 +167,9 @@ class Recommender:
                 elif not reason:
                     reason = "Ese título todavía no está indexado."
         elif filters.free_text and not reason:
-            order, scores = "similar", catalog.matrix @ self.encoder.encode(filters.query)
+            # Popularity keeps obscure titles with a few votes from outranking well-known ones.
+            order, scores = "similar", (catalog.matrix @ self.encoder.encode(filters.query)
+                                        + POPULARITY_WEIGHT * catalog.popularity)
         if reason and wants_similarity:
             notes.append(f"{reason} Se muestran los más votados que cumplen lo demás.")
         if order == "similar":

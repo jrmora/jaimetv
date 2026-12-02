@@ -105,6 +105,12 @@ class RecommenderTests(unittest.TestCase):
         self.assertEqual(missing["items"], [])
         self.assertIn("No encontré «Película inventada»", missing["notes"][0])
 
+    def test_topics_filter_on_synopsis_without_the_model(self):
+        self.assertEqual(self.titles("comedias de navidad"), [])
+        self.match("movies", "3", 3, "Bromas", ["Comedia"], "Bromas pesadas en Nochebuena.", 10, unit(0.9, 0.1))
+        self.recommender.catalog = None
+        self.assertEqual(self.titles("comedias de navidad"), ["Bromas"])
+
     def test_without_the_model_strict_filters_still_answer(self):
         self.encoder.reason = "La IA no está instalada en este servidor."
         result = self.recommender.recommend("parecido a Risas")

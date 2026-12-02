@@ -78,6 +78,15 @@ class PromptFiltersTests(unittest.TestCase):
         self.assertTrue(result.free_text)
         self.assertTrue(result.matches("series", ["Drama"]))
 
+    def test_topics_use_keywords_or_spanish_text_and_viewing_time_is_ignored(self):
+        result = self.parse("Comedias de navidad de domingo en la mañana")
+        self.assertEqual((result.genres, result.themes, result.free_text), (["comedia"], ["navidad"], False))
+        self.assertIn("Tema: navidad", result.describe())
+        self.assertTrue(result.matches("movies", ["Comedia"], keywords=["christmas eve"]))
+        self.assertTrue(result.matches("movies", ["Comedia"], text="un nino pasa la nochebuena solo en casa"))
+        self.assertFalse(result.matches("movies", ["Comedia"], keywords=["holiday"], text="unas vacaciones de risa"))
+        self.assertEqual(self.parse("series de vampiros").themes, ["vampiros"])
+
     def test_similar_titles_share_a_genre_across_kinds(self):
         self.assertTrue(shares_genre("movies", ["Ciencia ficción"], "series", ["Sci-Fi & Fantasy"]))
         self.assertFalse(shares_genre("movies", ["Comedia"], "series", ["Crimen", "Drama"]))

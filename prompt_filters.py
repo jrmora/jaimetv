@@ -45,6 +45,20 @@ SERIES_KEYWORDS = {
     "terror": re.compile(r"\bhorror\b|^(?:slasher|zombies?|vampires?|haunted house|ghosts?)$"),
     "suspense": re.compile(r"\bthriller\b"),
 }
+# Topics that are not TMDB genres. A title matches when one of its TMDB keywords (English) or its
+# accent-free Spanish title/synopsis mentions the topic. Without this, the model confuses
+# "navidad" with "vacaciones" (holidays).
+THEMES = {
+    "navidad": (("navidad", "navidena", "navidenas", "navideno", "navidenos", "nochebuena", "papa noel", "santa claus"),
+                re.compile(r"christmas|santa claus|\bxmas\b"),
+                re.compile(r"\bnavid|\bnochebuena\b|\bpapa noel\b|\bsanta claus\b|\breyes magos\b")),
+    "halloween": (("halloween",), re.compile(r"halloween"), re.compile(r"\bhalloween\b")),
+    "zombis": (("zombi", "zombis", "zombie", "zombies"), re.compile(r"\bzombies?\b"), re.compile(r"\bzombi")),
+    "vampiros": (("vampiro", "vampiros", "vampira", "vampiras"), re.compile(r"\bvampires?\b"), re.compile(r"\bvampir")),
+    "superhéroes": (("superheroe", "superheroes", "superheroina", "superheroinas"),
+                    re.compile(r"superhero"), re.compile(r"\bsuperheroe|\bsuperheroina")),
+    "dinosaurios": (("dinosaurio", "dinosaurios"), re.compile(r"dinosaur"), re.compile(r"\bdinosaurio")),
+}
 DECADES = {"veinte": 1920, "treinta": 1930, "cuarenta": 1940, "cincuenta": 1950, "sesenta": 1960,
            "setenta": 1970, "ochenta": 1980, "noventa": 1990}
 DURATIONS = {"una hora y media": 90, "hora y media": 90, "una hora": 60, "1 hora": 60, "dos horas": 120, "2 horas": 120}
@@ -52,7 +66,10 @@ FILLER = set("""quiero quisiera busco buscando buscar dame da recomiendame recom
 muestrame ensename ver mirar verla verlo algo alguna algunas algun alguno algunos una un unas unos solo solamente
 unicamente de del la las el los lo que sea sean con y o para me te nos por favor estrenada estrenadas estrenado
 estrenados estreno estrenos disponible disponibles en pero mas muy tipo genero titulo titulos cosa cosas otra otras
-otro otros hoy ahora esta este noche buena buenas bueno buenos""".split())
+otro otros hoy ahora esta este noche buena buenas bueno buenos""".split()) | set(
+    # When to watch is not what to watch: "de domingo en la mañana" must not steer the ranking.
+    """lunes martes miercoles jueves viernes sabado domingo manana tarde tardes noches mediodia finde fin semana
+mientras desayuno comida cena""".split())
 
 YEAR = r"((?:19|20)\d\d)"
 RELEASED = r"(?:estrenad\w*\s+)?"
@@ -66,6 +83,7 @@ class PromptFilters:
     kinds: tuple = KINDS
     genres: list = field(default_factory=list)
     excluded_genres: list = field(default_factory=list)
+    themes: list = field(default_factory=list)
     providers: list = field(default_factory=list)
     unknown_providers: list = field(default_factory=list)
     year_min: int | None = None
@@ -78,9 +96,12 @@ class PromptFilters:
     free_text: bool = False
     notes: list = field(default_factory=list)
 
-    def matches(self, kind, genres=(), providers=(), year=None, runtime=None, watched=False, keywords=()):
-        """Whether a title satisfies every strict constraint (providers: subscription platforms)."""
+    def matches(self, kind, genres=(), providers=(), year=None, runtime=None, watched=False, keywords=(), text=""):
+        """Whether a title satisfies every strict constraint (providers: subscription platforms;
+        text: accent-free casefolded title and synopsis)."""
         if kind not in self.kinds or (self.unseen and watched):
+            return False
+        if any(not has_theme(theme, keywords, text) for theme in self.themes):
             return False
         names = {name.casefold() for name in genres}
         for concept in self.genres:
@@ -109,6 +130,8 @@ class PromptFilters:
             parts.append(f"Género: {', '.join(self.genres)}")
         if self.excluded_genres:
             parts.append(f"Sin: {', '.join(self.excluded_genres)}")
+        if self.themes:
+            parts.append(f"Tema: {', '.join(self.themes)}")
         if self.providers or self.unknown_providers:
             parts.append(f"Plataforma: {', '.join(self.providers + self.unknown_providers)}")
         if self.year_min is not None or self.year_max is not None:
@@ -135,6 +158,12 @@ class PromptFilters:
 
 def genre_names(concept, kind):
     return GENRES[concept][1 if kind == "movies" else 2]
+
+
+def has_theme(theme, keywords, text):
+    _, keyword_pattern, text_pattern = THEMES[theme]
+    return bool(text_pattern.search(text)) or any(
+        keyword_pattern.search(word.casefold()) for word in keywords if isinstance(word, str))
 
 
 def checkable(concept, kind):
@@ -300,6 +329,13 @@ def parse_prompt(prompt, platforms=()):
             result.genres.append(terms[match[1]])
         consume(match, keep=True)
 
+    theme_terms = {fold(term)[0]: theme for theme, (words, _, _) in THEMES.items() for term in words}
+    theme_alternatives = "|".join(re.escape(term) for term in sorted(theme_terms, key=len, reverse=True))
+    for match in matches(r"\b(" + theme_alternatives + r")\b"):
+        if theme_terms[match[1]] not in result.themes:
+            result.themes.append(theme_terms[match[1]])
+        consume(match, keep=True)
+
     unfiltered_genre = False
     for concept in result.genres:
         missing = [kind for kind in result.kinds if not checkable(concept, kind)]
@@ -316,7 +352,7 @@ def parse_prompt(prompt, platforms=()):
     for start, end in removed:
         residual[positions[start]:positions[end - 1] + 1] = " " * (positions[end - 1] + 1 - positions[start])
     result.query = re.sub(r"\s+", " ", "".join(residual)).strip(" ,.;:!?¡¿")
-    genre_words = {word for term in terms for word in re.findall(r"\w+", term)}
+    genre_words = {word for term in [*terms, *theme_terms] for word in re.findall(r"\w+", term)}
     words = re.findall(r"\w+", fold(result.query)[0])
     result.free_text = unfiltered_genre or any(
         len(word) > 1 and word not in FILLER and word not in genre_words for word in words)
