@@ -53,5 +53,6 @@
 {% endif %}
 {% endblock %}
 {% block scripts %}
+<script src="{{ url_for('static', filename='cards.js') }}" defer></script>
 <script src="{{ url_for('static', filename='pick.js') }}" defer></script>
 {% endblock %}

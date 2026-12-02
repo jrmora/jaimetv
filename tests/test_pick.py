@@ -60,6 +60,8 @@ class PickPageTests(unittest.TestCase):
         self.assertIn(">Serie<", cards[1])
         self.assertIn('action="/catalog/series/20/watched"', cards[1])
         self.assertIn("/pick?q=comedias&amp;mode=search", page)
+        self.assertIn("cards.js", self.client.get("/pick?q=comedias").get_data(as_text=True),
+                      "broken posters need the catalog's placeholder handling")
         self.assertNotIn(">Película<", self.page("/movies"), "catalog pages keep their cards unchanged")
 
     def test_short_names_use_the_classic_search_and_can_switch(self):

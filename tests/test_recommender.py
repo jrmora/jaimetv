@@ -46,6 +46,7 @@ class RecommenderTests(unittest.TestCase):
             ("4", "Crimen", 4, ["Crimen", "Drama"], "Un robo.", 100, unit(0, 1)),
             ("5", "Sin sinopsis", 5, ["Comedia"], "", 200, unit(1)),
             ("6", "Чужой", 6, ["Comedia"], "Otra comedia.", 300, unit(1)),
+            ("7", "Parodia", 7, ["Comedia"], "Otra historia.", 5, unit(0.5, 0.5)),
             *((str(100 + number), f"Extra {number}", 100 + number, ["Comedia"], "Relleno.", 1, None) for number in range(25)),
         ]
         data = snapshot()
@@ -59,10 +60,13 @@ class RecommenderTests(unittest.TestCase):
         self.recommender = self.app.config["RECOMMENDER"]
         self.recommender.encoder = self.encoder
 
+    KEYWORDS = {"1": ["parody", "spoof"], "7": ["parody", "spoof"]}
+
     def match(self, kind, record_id, tmdb_id, title, genres, overview, votes, vector):
         raw = self.store.detail(kind, record_id)["data"]
         payload = {"status": "matched", "id": tmdb_id, "title": title, "genres": genres, "overview": overview,
                    "votes": votes, "rating": 7, "release_date": "2020-01-01",
+                   "keywords": self.KEYWORDS.get(record_id, []) if kind == "movies" else [],
                    "providers": {"flatrate": ["Netflix"] if record_id == "1" else []}}
         self.store.save_tmdb(kind, record_id, "CA", fingerprint(raw), payload)
         if vector is not None:
@@ -75,10 +79,10 @@ class RecommenderTests(unittest.TestCase):
 
     def test_strict_filters_rank_by_votes_and_paginate(self):
         result = self.recommender.recommend("comedias")
-        self.assertEqual((result["order"], result["total"], result["pages"]), ("votes", 30, 2))
+        self.assertEqual((result["order"], result["total"], result["pages"]), ("votes", 31, 2))
         self.assertEqual([item["title"] for item in result["items"][:5]], ["Sin sinopsis", "Risas", "Risas 2", "Serie", "Bromas"])
         self.assertEqual(len(result["items"]), PAGE_SIZE)
-        self.assertEqual(len(self.titles("comedias", page=2)), 10)
+        self.assertEqual(len(self.titles("comedias", page=2)), 11)
         self.assertEqual(self.recommender.recommend("comedias", page=99)["page"], 2)
         self.assertEqual(self.titles("comedias en Netflix"), ["Risas"])
         self.assertNotIn("Чужой", self.titles("comedias"), "non-Latin titles stay in their own catalog")
@@ -94,7 +98,8 @@ class RecommenderTests(unittest.TestCase):
     def test_similar_to_a_title_keeps_its_genres_and_drops_its_saga(self):
         result = self.recommender.recommend("parecido a Risas")
         self.assertEqual((result["order"], result["reference"]["title"]), ("similar", "Risas"))
-        self.assertEqual([item["title"] for item in result["items"]][:2], ["Bromas", "Serie"])
+        # Parodia has a weaker synopsis match than Bromas but shares Risas' TMDB keywords.
+        self.assertEqual([item["title"] for item in result["items"]][:3], ["Parodia", "Bromas", "Serie"])
         self.assertFalse({"Risas", "Risas 2", "Crimen"} & {item["title"] for item in result["items"]})
         missing = self.recommender.recommend("parecido a Película inventada")
         self.assertEqual(missing["items"], [])

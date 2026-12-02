@@ -19,6 +19,12 @@ from semantic import DIMENSIONS, SemanticUnavailable
 PAGE_SIZE = 20
 # Beyond the closest titles, similarity no longer means much; strict-filter lists are not capped.
 SIMILAR_LIMIT = 100
+# "Similar to X": synopsis similarity alone favours plots that merely share words (Shrek → monster
+# stories). Weights chosen in the lab on six references (Shrek, Toy Story, Scary Movie, Stranger
+# Things, Forrest Gump, Game of Thrones); shared TMDB keywords are the strongest signal.
+GENRE_WEIGHT = 0.3
+POPULARITY_WEIGHT = 0.1
+KEYWORD_WEIGHT = 2.0
 REQUEST_WORDS = set("""quiero quisiera busco buscando dame recomiendame recomienda recomiendas sugiereme sugiere
 muestrame ensename algo alguna algun alguno ver mirar""".split())
 
@@ -52,6 +58,9 @@ class Catalog:
         self.votes = np.array([entry["votes"] for entry in self.titles], dtype=float)
         self.names = [[fold(name)[0] for name in entry["titles"]] for entry in self.titles]
         self.concepts = [genre_concepts(entry["kind"], entry["genres"]) for entry in self.titles]
+        self.keywords = [{word.casefold() for word in entry["keywords"]} for entry in self.titles]
+        # 0 for no votes, about 1 for 10 000 votes.
+        self.popularity = np.log10(self.votes + 1) / 4
         self.platforms = sorted({name for entry in self.titles for name in entry["providers"]})
         self.records = {(entry["kind"], record_id): index
                         for index, entry in enumerate(self.titles) for record_id in entry["record_ids"]}
@@ -108,6 +117,18 @@ class Recommender:
     def parse(self, prompt):
         return parse_prompt(prompt, self.snapshot().platforms)
 
+    @staticmethod
+    def similar_scores(catalog, position, genres):
+        """Synopsis similarity plus shared genres, popularity and shared TMDB keywords."""
+        def overlap(reference, other):
+            return len(reference & other) / len(reference | other) if reference and other else 0.0
+
+        keywords = catalog.keywords[position]
+        shared_genres = np.array([overlap(genres, concepts) for concepts in catalog.concepts], dtype=np.float32)
+        shared_keywords = np.array([overlap(keywords, words) for words in catalog.keywords], dtype=np.float32)
+        return (catalog.matrix @ catalog.matrix[position] + GENRE_WEIGHT * shared_genres
+                + POPULARITY_WEIGHT * catalog.popularity + KEYWORD_WEIGHT * shared_keywords)
+
     def recommend(self, prompt, page=1):
         catalog = self.snapshot()
         filters = parse_prompt(prompt, catalog.platforms)
@@ -141,7 +162,7 @@ class Recommender:
                     (not genres or bool(genres & concepts)) and not any(saga.search(name) for name in names)
                     for names, concepts in zip(catalog.names, catalog.concepts)], dtype=bool)
                 if not reason and catalog.indexed[position]:
-                    order, scores = "similar", catalog.matrix @ catalog.matrix[position]
+                    order, scores = "similar", self.similar_scores(catalog, position, genres)
                 elif not reason:
                     reason = "Ese título todavía no está indexado."
         elif filters.free_text and not reason:
