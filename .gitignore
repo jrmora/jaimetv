@@ -23,3 +23,6 @@ id_ed25519*
 .DS_Store
 __MACOSX/
 .vscode/tasks.json
+
+# Pick film with AI model files (downloaded and verified at runtime)
+models/
