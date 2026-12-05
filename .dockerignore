@@ -1,0 +1,28 @@
+# Données, secrets et configuration privée : jamais dans l'image.
+catalog.db*
+*.db
+*.local.json
+oracle/
+*.key
+*.pem
+
+# Modèle : téléchargé et vérifié pendant le build.
+models/
+
+# Développement, documentation et matériel de cours.
+.git/
+.github/
+.venv/
+.vscode/
+__pycache__/
+**/__pycache__/
+notebooks/
+tests/
+docs/
+deploy/
+420-A61/
+__MACOSX/
+.DS_Store
+Dockerfile
+.dockerignore
+requirements-lab.txt

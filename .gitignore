@@ -26,3 +26,6 @@ __MACOSX/
 
 # Pick film with AI model files (downloaded and verified at runtime)
 models/
+
+# Course material (copyrighted, never publish)
+420-A61/

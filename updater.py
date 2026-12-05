@@ -66,6 +66,7 @@ def deploy():
                 archive = staging / "code.tar"
                 run("git", "archive", "--format=tar", "-o", str(archive), revision, cwd=repository)
                 with tarfile.open(archive) as bundle:
+                    archived = [Path(entry.name) for entry in bundle.getmembers() if entry.isfile()]
                     for entry in bundle.getmembers():
                         path = Path(entry.name)
                         if path.is_absolute() or ".." in path.parts or not (entry.isfile() or entry.isdir()):
@@ -95,9 +96,9 @@ def deploy():
                 (backup / "installed-requirements.txt").write_text(
                     run(str(target / ".venv/bin/python"), "-m", "pip", "freeze")
                 )
-                files = [Path(name) for name in run(
-                    "git", "ls-tree", "-r", "--name-only", revision, cwd=repository
-                ).splitlines() if name != "services.json"]
+                # Install what the archive contains: files marked export-ignore in .gitattributes
+                # (CI/CD tool files) are tracked by Git but never deployed.
+                files = [path for path in archived if path != Path("services.json")]
                 manifest = state / "manifest.json"
                 previous = json.loads(manifest.read_text()) if manifest.exists() else []
                 removed = [Path(name) for name in previous if Path(name) not in files]
