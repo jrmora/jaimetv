@@ -53,6 +53,12 @@ class AuthTests(unittest.TestCase):
         with self.client.get("/static/theme.js") as response:
             self.assertEqual(response.status_code, 200)
 
+    def test_health_check_answers_without_login_or_catalog_work(self):
+        response = self.client.get("/health")
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(response.get_json(), {"status": "ok"})
+        self.assertEqual(response.headers["Cache-Control"], "no-store")
+
     def test_swagger_docs_and_openapi_are_available_after_login(self):
         self.login()
         docs = self.client.get("/api/docs", base_url="https://localhost")

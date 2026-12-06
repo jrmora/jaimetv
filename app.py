@@ -155,7 +155,7 @@ def create_app(db_path=None):
             f"{name};dur={duration:.1f}" for name, duration in timings.items()
         )
         response.headers["X-Request-ID"] = g.performance_id
-        if request.endpoint != "static":
+        if request.endpoint not in {"static", "health"}:
             log = app.logger.warning if elapsed >= 1000 else app.logger.info
             log("performance request_id=%s endpoint=%s method=%s status=%s %s",
                 g.performance_id, request.endpoint, request.method, response.status_code,
@@ -505,6 +505,13 @@ def create_app(db_path=None):
     @app.get("/")
     def index():
         return redirect(url_for("listing", kind="movies"))
+
+    @app.get("/health")
+    def health():
+        """Liveness probe for Docker and deployments: answers without login or database work."""
+        response = jsonify(status="ok")
+        response.headers["Cache-Control"] = "no-store"
+        return response
 
     @app.get("/dashboard")
     def dashboard():

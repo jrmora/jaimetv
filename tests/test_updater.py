@@ -2,6 +2,7 @@ import json
 import io
 import os
 import sqlite3
+import subprocess
 import tarfile
 from contextlib import closing
 import tempfile
@@ -13,6 +14,8 @@ from werkzeug.security import generate_password_hash
 
 from app import create_app
 from updater import deploy, read_state, write_state
+
+ROOT = Path(__file__).resolve().parents[1]
 
 
 class UpdateTests(unittest.TestCase):
@@ -115,6 +118,7 @@ class DeploymentWorkerTests(unittest.TestCase):
         self.addCleanup(environment.stop)
         self.entries = {"app.py": "new code", "requirements.txt": "new dependencies",
                         "services.json": "repository subscriptions", "new.py": "new module"}
+        self.tree_only = []
         self.dirty = False
 
     def command(self, *args, **kwargs):
@@ -130,7 +134,7 @@ class DeploymentWorkerTests(unittest.TestCase):
                     entry.size = len(content)
                     archive.addfile(entry, io.BytesIO(content))
         if args[:2] == ("git", "ls-tree"):
-            return "\n".join(self.entries)
+            return "\n".join([*self.entries, *self.tree_only])
         return ""
 
     def execute(self, health=None):
@@ -139,6 +143,15 @@ class DeploymentWorkerTests(unittest.TestCase):
              patch("updater.verify_health", side_effect=health):
             deploy()
             return tests
+
+    def test_installs_only_the_files_of_the_archive(self):
+        # .gitattributes export-ignore keeps CI/CD tool files out of git archive while git ls-tree still lists them.
+        self.tree_only = [".github/workflows/chaine.yml", ".dockerignore"]
+        self.execute()
+        self.assertEqual(read_state(self.state)["status"], "completed")
+        self.assertEqual((self.target / "new.py").read_text(), "new module")
+        self.assertFalse((self.target / ".dockerignore").exists())
+        self.assertFalse((self.target / ".github").exists())
 
     def test_success_preserves_private_data_and_backs_up(self):
         self.execute()
@@ -176,3 +189,14 @@ class DeploymentWorkerTests(unittest.TestCase):
         with self.assertRaisesRegex(RuntimeError, "privados"):
             self.execute()
         self.assertEqual((self.target / "auth.local.json").read_text(), "private")
+
+
+class DeploymentArchiveTests(unittest.TestCase):
+    @unittest.skipUnless((ROOT / ".git").exists(), "needs the Git repository (not available in the deployment staging copy)")
+    def test_repository_archive_has_no_hidden_files(self):
+        archive = subprocess.run(["git", "archive", "--format=tar", "HEAD"], cwd=ROOT,
+                                 capture_output=True, check=True).stdout
+        with tarfile.open(fileobj=io.BytesIO(archive)) as bundle:
+            hidden = [entry.name for entry in bundle.getmembers()
+                      if any(part.startswith(".") for part in Path(entry.name).parts) and entry.name != ".gitignore"]
+        self.assertEqual(hidden, [], "mark CI/CD tool files export-ignore in .gitattributes")

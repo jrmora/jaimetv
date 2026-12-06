@@ -1,0 +1,92 @@
+# Décisions d'architecture
+
+Chaque décision indique le contexte, les options étudiées, le choix et ses critères.
+Elles alimentent la partie « choix d'une mise en service selon des critères » de la
+présentation.
+
+## D1. Hébergement : VM Oracle plutôt qu'une PaaS
+
+- **Contexte** : l'application est déjà en production sur une VM Oracle (1 Gio de RAM,
+  2 cœurs). Elle utilise SQLite, des tâches en arrière-plan (synchronisation, lots TMDB,
+  indexation) et ONNX Runtime.
+- **Options** : VM Oracle avec Docker ; PaaS à base de conteneurs (Railway, Render,
+  Fly.io) ; plateforme *serverless* (Vercel).
+- **Décision** : VM Oracle avec Docker.
+- **Critères** :
+  - Vercel ne convient pas : pas de disque persistant pour SQLite, pas de tâches en
+    arrière-plan, taille de paquet limitée.
+  - Une PaaS à conteneurs conviendrait techniquement, mais elle est payante ou limitée,
+    et elle réalise elle-même le déploiement continu : il reste moins à construire et à
+    démontrer.
+  - La VM est gratuite, déjà mesurée, et permet de construire soi-même l'étape de
+    déploiement (approbation, vérification de santé, retour arrière).
+- **Risque** : mémoire. Plan B si Docker ne tenait pas : instance Oracle Ampere A1 (ARM).
+  Mesure du 6 décembre 2026 : Docker tient (≈ 400 Mio disponibles avec le modèle chargé,
+  contre ≈ 414 Mio sans Docker) ; le plan B n'est pas nécessaire. Détails dans
+  [06-docker-prod.md](06-docker-prod.md).
+
+## D2. Une seule image (application + modèle)
+
+- **Contexte** : le schéma principal du cours place « MOD + APP » dans un même conteneur,
+  promu de Docker Dev à Docker Prod. D'autres schémas montrent l'application (port 80) et
+  un service du modèle (port 8080) dans deux conteneurs.
+- **Options** : un conteneur ; deux conteneurs (application + service du modèle).
+- **Décision** : un conteneur, une image promue de Dev à Prod.
+- **Critères** : fidélité au schéma principal, simplicité, mémoire (un seul processus
+  Python sur une VM de 1 Gio). L'application fonctionne déjà sans IA si le modèle est
+  indisponible.
+
+## D3. DagsHub pour le *remote* DVC et le serveur MLflow
+
+- **Options** : Google Drive (cahier05) + MLflow local ; stockage objet Oracle
+  (compatible S3) + MLflow local ; MLflow sur la VM ; DagsHub.
+- **Décision** : DagsHub.
+- **Critères** : accessible depuis GitHub Actions, *remote* DVC et serveur MLflow au même
+  endroit avec une interface web, aucune charge sur la VM. L'authentification Google
+  Drive depuis un runner est fragile, et un serveur MLflow ne tient pas dans la mémoire
+  restante de la VM.
+
+## D4. Environnements : Docker Dev éphémère, Docker Prod avec approbation manuelle
+
+- **Décision** : pas de pré-production permanente. Docker Dev est lancé dans le runner
+  GitHub Actions pour les tests de fumée ; la production demande une approbation manuelle
+  (environnement GitHub « production »).
+- **Critères** : une pré-production permanente sur la VM doublerait la mémoire
+  nécessaire ; le runner offre un environnement propre à chaque exécution.
+
+## D5. Flux Git : branches, *pull requests* et `main` protégée
+
+- **Décision** : plus de *push* direct sur `main`. La fusion exige une chaîne au vert.
+
+## D6. Bouton *Actualizar* conservé en secours
+
+- **Décision** : le déploiement par systemd reste disponible si le déploiement Docker
+  échoue, le temps que la nouvelle chaîne fasse ses preuves.
+
+## D7. Langue du code de la chaîne
+
+- **Contexte** : le plan de cours exige des identifiants et des commentaires en français.
+- **Décision** : le code nouveau de la chaîne est en français ; l'application existante
+  garde ses conventions.
+
+## D8. Valeur réelle (*y réel*) des recommandations
+
+- **Contexte** : une recommandation n'a pas de valeur réelle observable (cas 3 vu en
+  classe).
+- **Décision** : jeu d'évaluation annoté par un expert du domaine (le développeur) pour
+  l'évaluation ; en production, signal indirect (titre recommandé marqué « vu » ou ajouté
+  à « Ma liste »).
+
+## D9. Evidently hors du conteneur de production
+
+- **Décision** : le rapport est produit par un workflow planifié de GitHub Actions à
+  partir du journal des requêtes, pas dans l'application.
+- **Critères** : Evidently et ses dépendances consomment beaucoup de mémoire ; la VM est
+  déjà proche de sa limite.
+
+## D10. GitHub Pages pour la documentation et les rapports
+
+- **Décision** : publier la documentation, l'historique des métriques et les rapports
+  Evidently.
+- **Attention** : les rapports contiennent des requêtes réelles ; ils ne doivent contenir
+  aucune donnée privée (identifiants, configuration).

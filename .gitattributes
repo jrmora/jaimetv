@@ -1,0 +1,8 @@
+# Fichiers des outils de la chaîne CI/CD : inutiles à l'exécution de l'application.
+# Ils sont exclus du paquet de déploiement (git archive) du bouton « Actualizar »,
+# qui refuse tout fichier caché (voir updater.py et tests/test_updater.py).
+.gitattributes export-ignore
+.dockerignore export-ignore
+.dvcignore export-ignore
+.github export-ignore
+.dvc export-ignore

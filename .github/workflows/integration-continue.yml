@@ -1,0 +1,71 @@
+# ③ GitHub Actions — intégration continue (étape 1 de la chaîne).
+# À chaque push, sur toutes les branches : tests Python (3.14 avec l'IA, 3.15 sans
+# ONNX Runtime) et tests JavaScript. Les mêmes modules Python que le déploiement de
+# secours (updater.DEPLOYMENT_TESTS). Voir docs/chaine-cicd/03-github-actions.md.
+name: Intégration continue
+
+on:
+  push:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: integration-${{ github.ref }}
+  cancel-in-progress: true
+
+defaults:
+  run:
+    shell: bash
+
+jobs:
+  tests-python:
+    name: Tests Python ${{ matrix.python }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      matrix:
+        python: ["3.14", "3.15"]
+    steps:
+      - name: Récupérer le code
+        uses: actions/checkout@v7
+
+      - name: Installer Python ${{ matrix.python }}
+        uses: actions/setup-python@v7
+        with:
+          python-version: ${{ matrix.python }}
+          cache: pip
+
+      - name: Installer les dépendances
+        run: python -m pip install -r requirements.txt
+
+      - name: Lancer les tests du déploiement
+        run: |
+          modules=$(python -c "from updater import DEPLOYMENT_TESTS; print(' '.join(DEPLOYMENT_TESTS))")
+          PYTHONPATH=tests python -m unittest $modules 2>&1 | tee resultat-tests.txt
+
+      - name: Résumé
+        if: always()
+        run: python chaine/ci/resumer_tests.py "Tests Python ${{ matrix.python }}" resultat-tests.txt
+
+  tests-javascript:
+    name: Tests JavaScript
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - name: Récupérer le code
+        uses: actions/checkout@v7
+
+      - name: Installer Node.js 22
+        uses: actions/setup-node@v7
+        with:
+          node-version: "22"
+
+      - name: Lancer les tests
+        run: node --test tests/*.js 2>&1 | tee resultat-tests.txt
+
+      - name: Résumé
+        if: always()
+        run: python3 chaine/ci/resumer_tests.py "Tests JavaScript" resultat-tests.txt

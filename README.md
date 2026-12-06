@@ -1024,7 +1024,10 @@ Si fallan, no cambia la aplicación instalada. La suite completa sigue disponibl
 para desarrollo; no se usa como puerta de despliegue mientras haya aserciones
 antiguas de interfaz pendientes de actualizar.
 No admite cambios locales en el repositorio de despliegue ni archivos privados
-versionados. Conserva `services.json`, configuraciones locales y base de datos.
+versionados.
+Instala exactamente el contenido de `git archive`: los archivos de las herramientas
+de la cadena CI/CD (`.github/`, `.dvc/`, `.dockerignore`), marcados `export-ignore` en
+`.gitattributes`, no se despliegan. Conserva `services.json`, configuraciones locales y base de datos.
 Si hay sincronización, lote TMDB o indexación IA activos, rechaza la petición con un mensaje
 para reintentarlo después. Durante la instalación bloquea otras acciones web.
 
@@ -1050,6 +1053,13 @@ Tras un reinicio inesperado durante la actualización, comprueba el servicio y
 el registro antes de reintentar; no borres un estado `running` sin verificar
 que `jaimetv-update` está inactivo. Las actualizaciones pueden interrumpir una
 consulta individual; no pulses el botón durante operaciones que quieras conservar.
+
+## Cadena CI/CD (curso 420-A61)
+
+La documentación de la cadena de integración y despliegue continuos (DVC, GitHub,
+GitHub Actions, MLflow, Docker, Evidently) está en francés en
+[docs/chaine-cicd/](docs/chaine-cicd/README.md). La imagen Docker se construye con el
+[Dockerfile](Dockerfile).
 
 ## Pruebas
 
