@@ -1,6 +1,6 @@
 # ② GitHub — gestionnaire de code source
 
-> Cours : cahier04 (cours 03 et 04). Étape de la chaîne : 1. Statut : à faire.
+> Cours : cahier04 (cours 03 et 04). Étape de la chaîne : 1. Statut : en cours.
 
 ## Rôle dans la chaîne
 
@@ -27,19 +27,41 @@ Jusqu'ici, les changements étaient poussés directement sur `main`. Avec la cha
 
 ## Fichiers
 
-À compléter à l'étape 1 (règles de protection de `main`, modèle de PR).
+Les règles de protection ne sont pas dans le dépôt : elles se configurent dans GitHub
+(*Settings* → *Rules* → *Rulesets*).
+
+| Règle (ensemble « Protection de main », cible : branche par défaut) | Effet |
+|---|---|
+| *Restrict deletions* | `main` ne peut pas être supprimée |
+| *Block force pushes* | L'historique de `main` ne peut pas être réécrit |
+| *Require a pull request before merging* (0 approbation) | Tout changement passe par une PR ; 0 approbation car le développeur est seul |
+| *Require status checks to pass* : `Tests Python 3.14`, `Tests Python 3.15`, `Tests JavaScript` | La fusion est bloquée tant que l'intégration continue n'est pas au vert |
+
+Branches de travail : `chaine/etape-<n>-<sujet>` pour la chaîne, une branche par
+changement pour l'application.
 
 ## Comment l'exécuter
 
-À compléter à l'étape 1.
+```bash
+git switch -c chaine/etape-1-integration
+# … modifications, commits …
+git push -u origin chaine/etape-1-integration
+```
+
+Puis ouvrir la *pull request* vers `main` sur GitHub, attendre les trois vérifications et
+fusionner.
 
 ## Comment vérifier
 
-À compléter à l'étape 1.
+- Un *push* direct sur `main` est refusé par GitHub.
+- Dans une PR dont un test échoue, le bouton de fusion reste bloqué.
 
 ## Difficultés rencontrées et solutions
 
-À compléter à l'étape 1.
+- **Jeton expiré** : le *push* de la première branche de la chaîne a été refusé
+  (« Invalid username or token »). Nouveau jeton à portée fine, limité au dépôt, avec les
+  permissions *Contents* et *Workflows* en lecture et écriture, enregistré dans le
+  trousseau macOS.
 
 ## Lien avec le cours
 

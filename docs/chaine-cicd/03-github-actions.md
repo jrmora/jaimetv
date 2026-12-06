@@ -1,6 +1,6 @@
 # ③ GitHub Actions — intégration continue et build
 
-> Cours : cahier04 (cours 04). Étapes de la chaîne : 1, 3, 4 et 5. Statut : à faire.
+> Cours : cahier04 (cours 04). Étapes de la chaîne : 1, 3, 4 et 5. Statut : étape 1 en cours.
 
 ## Rôle dans la chaîne
 
@@ -25,19 +25,49 @@ hors de la production, et le résultat est visible dans la *pull request*.
 
 ## Fichiers
 
-À compléter aux étapes 1, 3, 4 et 5.
+| Fichier | Rôle |
+|---|---|
+| [`.github/workflows/integration-continue.yml`](../../.github/workflows/integration-continue.yml) | Workflow d'intégration continue (étape 1) |
+| [`chaine/ci/resumer_tests.py`](../../chaine/ci/resumer_tests.py) | Ajoute au résumé de l'exécution un tableau des résultats de chaque suite |
+| [`updater.py`](../../updater.py) (`DEPLOYMENT_TESTS`) | Liste unique des modules de tests exigés avant un déploiement, utilisée par le workflow et par le déploiement de secours |
+
+Le workflow *Intégration continue* :
+
+| Élément | Valeur | Raison |
+|---|---|---|
+| Déclencheur | `push` sur toutes les branches, et lancement manuel | Le *push* déclenche la chaîne, comme dans le schéma du cours ; le statut s'affiche aussi dans la PR, car il est attaché au commit |
+| Tâche `Tests Python 3.14` | Dépendances complètes, dont ONNX Runtime | Version utilisée par l'IA |
+| Tâche `Tests Python 3.15` | Sans ONNX Runtime (pas encore publié pour 3.15) | Vérifie que l'application fonctionne sans IA |
+| Tâche `Tests JavaScript` | Node.js 22, `node --test` | Scripts de l'interface |
+| `concurrency` | Annule l'exécution précédente de la même branche | Ne pas gaspiller de minutes sur un commit dépassé |
+| `permissions: contents: read` | Lecture seule | Principe du moindre privilège |
 
 ## Comment l'exécuter
 
-À compléter à l'étape 1.
+Automatiquement à chaque *push*. Manuellement : onglet *Actions* → *Intégration continue*
+→ *Run workflow*. En local, les mêmes tests :
+
+```bash
+PYTHONPATH=tests python -m unittest $(python -c "from updater import DEPLOYMENT_TESTS; print(' '.join(DEPLOYMENT_TESTS))")
+node --test tests/*.js
+```
 
 ## Comment vérifier
 
-À compléter à l'étape 1.
+- Onglet *Actions* : chaque exécution affiche trois tâches et un résumé (tableau par suite,
+  liste des tests en échec).
+- Dans une *pull request* : les trois vérifications apparaissent sous le commit et
+  bloquent la fusion si elles échouent (voir [02-github.md](02-github.md)).
 
 ## Difficultés rencontrées et solutions
 
-À compléter au fil des étapes.
+- **Liste de tests en double** : le déploiement de secours avait sa propre liste de
+  modules dans `updater.py`. Elle est devenue la constante `DEPLOYMENT_TESTS`, lue aussi
+  par le workflow : les deux exigent exactement les mêmes tests.
+- **Verdict non reconnu** : Python 3.14 colore « OK » avec des codes ANSI même quand la
+  sortie est redirigée ; le script de résumé les retire avant l'analyse.
+- **Jeton GitHub** : pousser un fichier dans `.github/workflows/` exige la permission
+  *Workflows* du jeton, en plus de *Contents*.
 
 ## Lien avec le cours
 
