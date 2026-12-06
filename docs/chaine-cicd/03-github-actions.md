@@ -1,6 +1,6 @@
 # ③ GitHub Actions — intégration continue et build
 
-> Cours : cahier04 (cours 04). Étapes de la chaîne : 1, 3, 4 et 5. Statut : étape 1 en cours.
+> Cours : cahier04 (cours 04). Étapes de la chaîne : 1, 3, 4 et 5. Statut : étape 1 terminée.
 
 ## Rôle dans la chaîne
 
@@ -58,6 +58,8 @@ node --test tests/*.js
   liste des tests en échec).
 - Dans une *pull request* : les trois vérifications apparaissent sous le commit et
   bloquent la fusion si elles échouent (voir [02-github.md](02-github.md)).
+- Première exécution (branche de l'étape 1) : trois tâches au vert en moins d'une minute
+  ([exécution 47702007294](https://github.com/jrmora/jaimetv/actions/runs/47702007294)).
 
 ## Difficultés rencontrées et solutions
 
