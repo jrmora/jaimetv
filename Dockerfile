@@ -24,7 +24,9 @@ RUN pip install -r requirements.txt "gunicorn>=23,<24"
 COPY semantic.py i18n.py ./
 COPY chaine/docker/preparer_modele.py ./chaine/docker/
 COPY --from=modeles / ./models/
-RUN PYTHONPATH=/app python chaine/docker/preparer_modele.py
+# Lecture pour tous : les fichiers fournis par le contexte « modeles » gardent leurs
+# permissions d'origine (souvent réservées au propriétaire sur la VM).
+RUN PYTHONPATH=/app python chaine/docker/preparer_modele.py && chmod -R a+rX models
 
 COPY . .
 
@@ -36,8 +38,9 @@ USER pickfilm
 EXPOSE 5050
 VOLUME ["/donnees"]
 
-# « / » redirige vers /movies (sans authentification) ou vers /login (avec) : 200 dans les deux cas.
-HEALTHCHECK --interval=30s --timeout=5s --start-period=30s --retries=3 \
-    CMD python -c "import urllib.request; urllib.request.urlopen('http://127.0.0.1:5050/', timeout=4)"
+# /health répond sans authentification ni requête SQL : une page du catalogue peut prendre
+# plusieurs secondes sur la VM et ferait échouer la vérification à tort.
+HEALTHCHECK --interval=30s --timeout=10s --start-period=30s --retries=3 \
+    CMD python -c "import urllib.request; urllib.request.urlopen('http://127.0.0.1:5050/health', timeout=8)"
 
 CMD ["gunicorn", "--workers", "1", "--threads", "4", "--bind", "0.0.0.0:5050", "app:create_app()"]

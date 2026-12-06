@@ -56,7 +56,7 @@ def configure_auth(app):
 
     @app.before_request
     def require_login():
-        if request.endpoint in {"login", "static", "set_language", "i18n_messages"} or authenticated():
+        if request.endpoint in {"login", "static", "set_language", "i18n_messages", "health"} or authenticated():
             return None
         if request.path.startswith("/api/") or request.method != "GET":
             return jsonify(error=_("Inicia sesión para continuar."), login_url=url_for("login")), 401

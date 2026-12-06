@@ -78,6 +78,10 @@ for requete in "comedias+de+navidad" "parecido+a+shrek" "una+pelicula+de+misteri
   journal "Requête $requete : HTTP ${resultat% *}, ${resultat#* } s, $cartes cartes"
 done
 
+journal ""
+journal "=== Derniers journaux du conteneur"
+sudo docker logs --tail 30 "$CONTENEUR" 2>&1 | tee -a "$RAPPORT"
+
 memoire "Conteneur démarré, modèle chargé, trois requêtes IA"
 sudo docker stats --no-stream --format "docker stats {{.Name}} : {{.MemUsage}}" "$CONTENEUR" | tee -a "$RAPPORT"
 sudo docker exec "$CONTENEUR" sh -c 'for p in /proc/[0-9]*; do

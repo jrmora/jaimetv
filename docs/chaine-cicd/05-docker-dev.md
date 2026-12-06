@@ -43,7 +43,7 @@ Choix de l'image :
 | Gunicorn, 1 *worker*, 4 *threads* | Même configuration qu'en production (un seul processus charge le modèle) |
 | Utilisateur `pickfilm` (UID 10001) | Le conteneur ne tourne pas en *root* |
 | Volume `/donnees` | Le catalogue SQLite survit au remplacement du conteneur |
-| `HEALTHCHECK` sur `/` | Docker sait si l'application répond (base du retour arrière à l'étape 5) |
+| `HEALTHCHECK` sur `/health` | Docker sait si l'application répond (base du retour arrière à l'étape 5) ; route légère, sans authentification ni SQL |
 
 ## Comment l'exécuter
 
@@ -85,6 +85,17 @@ conteneur lui-même n'ajoute presque rien. Reste à mesurer le démon Docker sur
   Actions, le téléchargement direct fonctionne.
 - **Import du script de préparation** : lancé depuis `chaine/docker/`, il ne trouvait pas
   `semantic.py` ; corrigé avec `PYTHONPATH=/app`.
+- **Modèle illisible dans l'image construite sur la VM** (HTTP 500,
+  `PermissionError`) : sur la VM, le dossier `models/` n'est lisible que par son
+  propriétaire, et Docker conserve ces permissions en copiant le contexte `modeles`. Le
+  conteneur tourne avec un utilisateur non privilégié et ne pouvait pas lire le modèle.
+  Solution : `chmod -R a+rX models` après la vérification des empreintes. Reproduit et
+  validé sur le poste avec des permissions 700/600.
+- **Vérification de santé trop lourde** : elle interrogeait `/`, qui redirige vers la
+  liste des films (1,6 à 4,6 s sur la VM) ; elle échouait par dépassement du délai, et
+  Gunicorn, processus principal du conteneur, signalait ces processus de vérification
+  comme des *workers* terminés (« Worker exited with code 1 »). Solution : route
+  `/health` qui répond sans authentification ni requête SQL, délai de 10 s.
 
 ## Lien avec le cours
 
