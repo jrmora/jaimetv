@@ -1,6 +1,6 @@
 # ② GitHub — gestionnaire de code source
 
-> Cours : cahier04 (cours 03 et 04). Étape de la chaîne : 1. Statut : en cours.
+> Cours : cahier04 (cours 03 et 04). Étape de la chaîne : 1. Statut : terminé.
 
 ## Rôle dans la chaîne
 
@@ -53,8 +53,15 @@ fusionner.
 
 ## Comment vérifier
 
-- Un *push* direct sur `main` est refusé par GitHub.
+- Règles actives sur `main`, lisibles sans authentification (dépôt public) :
+  `curl https://api.github.com/repos/jrmora/jaimetv/rules/branches/main` renvoie
+  `deletion`, `non_fast_forward`, `pull_request` (0 approbation) et
+  `required_status_checks` (`Tests Python 3.14`, `Tests Python 3.15`, `Tests JavaScript`).
+- Conséquence de ces règles : un *push* direct sur `main` est refusé ; tout changement
+  passe par une PR, comme celle qui a clos l'étape 1.
 - Dans une PR dont un test échoue, le bouton de fusion reste bloqué.
+- Première PR de la chaîne : [#1](https://github.com/jrmora/jaimetv/pull/1), fusionnée
+  après les trois vérifications au vert.
 
 ## Difficultés rencontrées et solutions
 
