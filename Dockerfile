@@ -23,10 +23,11 @@ RUN pip install -r requirements.txt "gunicorn>=23,<24"
 # l'image contient exactement le modèle évalué. Couche séparée pour profiter du cache.
 COPY semantic.py i18n.py ./
 COPY chaine/docker/preparer_modele.py ./chaine/docker/
-COPY --from=modeles / ./models/
-# Lecture pour tous : les fichiers fournis par le contexte « modeles » gardent leurs
-# permissions d'origine (souvent réservées au propriétaire sur la VM).
-RUN PYTHONPATH=/app python chaine/docker/preparer_modele.py && chmod -R a+rX models
+# Lecture pour tous dès la copie : les fichiers fournis par le contexte « modeles » gardent
+# sinon leurs permissions d'origine (réservées au propriétaire sur la VM). Un chmod dans une
+# couche suivante dupliquerait le modèle (≈ 120 Mo) dans l'image.
+COPY --from=modeles --chmod=755 / ./models/
+RUN PYTHONPATH=/app python chaine/docker/preparer_modele.py
 
 COPY . .
 

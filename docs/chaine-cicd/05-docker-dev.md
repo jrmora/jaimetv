@@ -89,8 +89,10 @@ conteneur lui-même n'ajoute presque rien. Reste à mesurer le démon Docker sur
   `PermissionError`) : sur la VM, le dossier `models/` n'est lisible que par son
   propriétaire, et Docker conserve ces permissions en copiant le contexte `modeles`. Le
   conteneur tourne avec un utilisateur non privilégié et ne pouvait pas lire le modèle.
-  Solution : `chmod -R a+rX models` après la vérification des empreintes. Reproduit et
-  validé sur le poste avec des permissions 700/600.
+  Solution : permissions fixées à la copie (`COPY --chmod=755`). Reproduit et validé sur
+  le poste avec des permissions 700/600. Une première correction par `chmod -R` dans une
+  couche suivante faisait passer l'image de 724 à 922 Mo : Docker dupliquait le modèle
+  dans la nouvelle couche.
 - **Vérification de santé trop lourde** : elle interrogeait `/`, qui redirige vers la
   liste des films (1,6 à 4,6 s sur la VM) ; elle échouait par dépassement du délai, et
   Gunicorn, processus principal du conteneur, signalait ces processus de vérification

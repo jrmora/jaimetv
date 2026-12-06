@@ -45,7 +45,25 @@ cd ~/pickfilm-mesure
 bash chaine/mesures/mesurer_docker_oracle.sh
 ```
 
-Résultats : à compléter.
+Résultats (6 décembre 2026, commit `fd00a04`) :
+
+| Mesure sur la VM | Sans Docker (systemd) | Avec Docker |
+|---|---|---|
+| Processus Gunicorn, modèle chargé | 346 Mio, pic 397 Mio | 358 Mio, pic 402 Mio |
+| Démon Docker (`dockerd` + `containerd` + `containerd-shim`) | — | ≈ 105 Mio au repos ; ≈ 51 Mio sous pression mémoire (le noyau récupère ses pages inactives) |
+| Mémoire disponible, tout en marche | ≈ 414 Mio | ≈ 400 Mio |
+| *Swap* utilisée | — | 149 Mo, stable |
+| Requêtes IA (« comedias de navidad », « parecido a shrek », requête descriptive) | — | HTTP 200, 20 cartes chacune |
+
+**Conclusion** : Docker tient dans la VM. Le conteneur consomme autant que l'application
+sans Docker, et le démon ne retire qu'environ 15 Mio de marge réelle. Le plan B (instance
+ARM) n'est pas nécessaire.
+
+**À vérifier avant la mise en production (étape 5)** : latence à froid élevée dans le
+conteneur (18 s pour la première requête, chargement du catalogue en mémoire ; 8 s pour
+la requête descriptive, surtout du temps SQLite). Hypothèse non mesurée : la copie du
+catalogue venait d'être créée et n'était pas dans le cache du système. À comparer avec
+le service actuel sur les mêmes requêtes.
 
 ## Fichiers
 
@@ -61,6 +79,11 @@ Résultats : à compléter.
 
 ## Difficultés rencontrées et solutions
 
+- **Première mesure faussée** : deux requêtes sur trois ont échoué (HTTP 500) et le
+  modèle n'a jamais été chargé ; le script supprimait le conteneur, et ses journaux avec.
+  Le conteneur a été relancé à la main pour lire la trace (`PermissionError` sur le
+  modèle, voir [05-docker-dev.md](05-docker-dev.md)), et le script enregistre désormais
+  les derniers journaux du conteneur dans le rapport.
 - **Le déploiement de secours refusait les fichiers de la chaîne** : le bouton
   *Actualizar* rejette tout fichier caché dans le paquet `git archive`, par sécurité. Les
   fichiers des outils (`.dockerignore`, puis `.github/`, `.dvc/`) l'auraient bloqué, et

@@ -20,8 +20,10 @@ présentation.
     démontrer.
   - La VM est gratuite, déjà mesurée, et permet de construire soi-même l'étape de
     déploiement (approbation, vérification de santé, retour arrière).
-- **Risque** : mémoire. Plan B si Docker ne tient pas : instance Oracle Ampere A1 (ARM),
-  à vérifier selon la capacité disponible.
+- **Risque** : mémoire. Plan B si Docker ne tenait pas : instance Oracle Ampere A1 (ARM).
+  Mesure du 6 décembre 2026 : Docker tient (≈ 400 Mio disponibles avec le modèle chargé,
+  contre ≈ 414 Mio sans Docker) ; le plan B n'est pas nécessaire. Détails dans
+  [06-docker-prod.md](06-docker-prod.md).
 
 ## D2. Une seule image (application + modèle)
 

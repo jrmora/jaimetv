@@ -151,7 +151,7 @@ flowchart TB
 
 | Étape | Contenu | Statut |
 |---|---|---|
-| 0 | Documentation, Dockerfile, mesure de la mémoire de Docker sur Oracle | En cours |
+| 0 | Documentation, Dockerfile, mesure de la mémoire de Docker sur Oracle | Terminée : Docker tient dans la VM |
 | 1 | ②③ Protection de `main`, workflow de tests sur chaque PR | À faire |
 | 2 | ① Jeu d'évaluation validé, extrait du catalogue, remote DVC ; journalisation des requêtes en production (pour accumuler des données réelles) | À faire |
 | 3 | ④ Script d'évaluation, MLflow, référence, barrière de qualité, rapport CML | À faire |
