@@ -102,9 +102,15 @@ chaine/mlflow/interface.sh                                                # hist
   métriques, écart avec la référence, contrôles de la barrière, requêtes les plus faibles.
 - Interface MLflow (`chaine/mlflow/interface.sh`) : comparer les exécutions de
   l'expérience `pickfilm-recommandeur`, ouvrir les artefacts d'une exécution.
-- Première mesure sur le poste (ARM, 8 963 titres) : NDCG@10 0,709 contre 0,630 pour
-  BM25, précision@10 0,638, MRR 0,899, compréhension 1,000, respect des filtres 1,000,
-  latence moyenne 29 ms.
+- Première mesure dans GitHub Actions (x86, 8 963 titres), devenue la référence :
+  NDCG@10 0,692 contre 0,630 pour BM25, précision@10 0,617, MRR 0,875, compréhension 1,000,
+  respect des filtres 1,000, latence moyenne 41 ms (p95 93 ms), mémoire maximale 479 Mio
+  ([exécution 47914923892](https://github.com/jrmora/jaimetv/actions/runs/47914923892),
+  [commentaire CML](https://github.com/jrmora/jaimetv/pull/6#issuecomment-7495774104)).
+  Sur le poste (ARM), NDCG@10 0,709 : l'écart vient du fichier de modèle quantifié propre à
+  chaque processeur.
+- Durée de la tâche : 7 minutes à la première exécution (installation, modèle, vecteurs),
+  moins ensuite grâce aux caches.
 
 ## Difficultés rencontrées et solutions
 

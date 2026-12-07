@@ -82,6 +82,10 @@ node --test tests/*.js
   par le workflow : les deux exigent exactement les mêmes tests.
 - **Verdict non reconnu** : Python 3.14 colore « OK » avec des codes ANSI même quand la
   sortie est redirigée ; le script de résumé les retire avant l'analyse.
+- **Panne de GitHub Actions** : la première exécution de l'étape 3 s'est arrêtée au
+  démarrage (`startup_failure`, « An unexpected error has occurred ») pendant une panne
+  majeure d'Actions (githubstatus.com). Le workflow n'était pas en cause : la même version,
+  poussée de nouveau après la panne, a réussi.
 - **Vérification exigée** : la tâche *Évaluation du modèle* a été ajoutée aux
   vérifications exigées de la règle « Protection de main » après sa première exécution
   (GitHub ne propose qu'un nom de vérification déjà vu).

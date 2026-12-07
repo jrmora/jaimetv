@@ -1,5 +1,5 @@
 {
-  "description": "Valeurs de la dernière version acceptée, mesurées dans GitHub Actions (x86). Provisoires (0) jusqu'à la première exécution de la chaîne.",
+  "description": "Valeurs de la dernière version acceptée, mesurées dans GitHub Actions (x86_64, modèle onnx/model_quint8_avx2.onnx) : exécution MLflow a426ace991474413b1226b8db8ac770c, commit 3f3a2ed, 7 décembre 2026.",
   "tolerance": 0.02,
-  "metriques": {"ndcg_10": 0, "precision_10": 0, "mrr": 0, "comprehension": 0, "respect_filtres": 0}
+  "metriques": {"ndcg_10": 0.6918, "precision_10": 0.6166, "mrr": 0.875, "comprehension": 1.0, "respect_filtres": 1.0}
 }
