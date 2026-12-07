@@ -44,7 +44,7 @@ présentation.
   (« Registration is closed »).
 - **Décision** : seau privé `pickfilm-chaine` du stockage objet Oracle pour le *remote* DVC
   et pour l'historique MLflow (fichiers des exécutions, artefacts) ; interface MLflow lancée
-  à la demande dans Docker sur le poste.
+  à la demande sur le poste ([`chaine/mlflow/interface.sh`](../../chaine/mlflow/interface.sh)).
 - **Critères** : inclus dans le niveau gratuit (20 Gio, 50 000 requêtes par mois), API S3
   utilisable depuis GitHub Actions avec une paire de clés, aucune charge sur la VM.
   L'authentification Google Drive depuis un runner est fragile, et un serveur MLflow

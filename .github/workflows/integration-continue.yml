@@ -1,7 +1,9 @@
-# ③ GitHub Actions — intégration continue (étape 1 de la chaîne).
+# ③ GitHub Actions — intégration continue (étapes 1 et 3 de la chaîne).
 # À chaque push, sur toutes les branches : tests Python (3.14 avec l'IA, 3.15 sans
 # ONNX Runtime) et tests JavaScript. Les mêmes modules Python que le déploiement de
-# secours (updater.DEPLOYMENT_TESTS). Voir docs/chaine-cicd/03-github-actions.md.
+# secours (updater.DEPLOYMENT_TESTS). Puis évaluation du modèle : données DVC (①),
+# exécution journalisée dans MLflow (④) et barrière de qualité.
+# Voir docs/chaine-cicd/03-github-actions.md et 04-mlflow.md.
 name: Intégration continue
 
 on:
@@ -69,3 +71,95 @@ jobs:
       - name: Résumé
         if: always()
         run: python3 chaine/ci/resumer_tests.py "Tests JavaScript" resultat-tests.txt
+
+  evaluation-modele:
+    name: Évaluation du modèle
+    needs: tests-python
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    permissions:
+      contents: read
+      pull-requests: write
+    # Une seule évaluation à la fois : chacune télécharge l'historique MLflow, l'enrichit puis
+    # le renvoie ; deux évaluations simultanées perdraient une exécution.
+    concurrency:
+      group: historique-mlflow
+      cancel-in-progress: false
+    env:
+      AWS_ACCESS_KEY_ID: ${{ secrets.OCI_S3_ACCESS_KEY }}
+      AWS_SECRET_ACCESS_KEY: ${{ secrets.OCI_S3_SECRET }}
+      AWS_DEFAULT_REGION: ca-montreal-1
+      AWS_REQUEST_CHECKSUM_CALCULATION: when_required
+      AWS_RESPONSE_CHECKSUM_VALIDATION: when_required
+      MLFLOW_S3_ENDPOINT_URL: https://axvhvnrnflqi.compat.objectstorage.ca-montreal-1.oraclecloud.com
+      MLFLOW_TRACKING_URI: sqlite:///${{ github.workspace }}/donnees/mlflow/mlflow.db
+      PICKFILM_ARTEFACTS_MLFLOW: s3://pickfilm-chaine/mlflow/artefacts
+      PYTHONPATH: .
+    steps:
+      - name: Récupérer le code
+        uses: actions/checkout@v7
+
+      - name: Installer Python 3.14
+        uses: actions/setup-python@v7
+        with:
+          python-version: "3.14"
+          cache: pip
+          cache-dependency-path: |
+            requirements.txt
+            chaine/requirements.txt
+
+      - name: Installer les dépendances de la chaîne
+        run: python -m pip install -r chaine/requirements.txt
+
+      - name: Récupérer les données versionnées (DVC)
+        run: dvc pull
+
+      # Le modèle (~120 Mo) et les vecteurs du catalogue figé (~2 min de calcul) ne changent
+      # qu'avec la révision du modèle ou le catalogue : on les garde d'une exécution à l'autre.
+      - name: Cache du modèle
+        uses: actions/cache@v6
+        with:
+          path: models
+          key: modele-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('semantic.py') }}
+
+      - name: Cache des vecteurs
+        uses: actions/cache@v6
+        with:
+          path: donnees/cache
+          key: vecteurs-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('semantic.py', 'donnees/reference/catalogue.json.gz.dvc') }}
+
+      - name: Télécharger l'historique MLflow
+        run: python -m chaine.mlflow.historique telecharger
+
+      - name: Évaluer le modèle
+        run: python -m chaine.evaluation.evaluer --barriere --rapport rapport.md --resultats resultats.json
+
+      # L'exécution est journalisée même quand la barrière échoue : on garde la trace de la régression.
+      - name: Envoyer l'historique MLflow
+        if: success() || failure()
+        run: |
+          if [ -f donnees/mlflow/mlflow.db ]; then python -m chaine.mlflow.historique televerser; fi
+
+      - name: Conserver le rapport
+        if: success() || failure()
+        uses: actions/upload-artifact@v7
+        with:
+          name: evaluation-modele
+          path: |
+            rapport.md
+            resultats.json
+          if-no-files-found: ignore
+
+      - name: Installer CML
+        if: (success() || failure()) && github.ref != 'refs/heads/main'
+        uses: iterative/setup-cml@v2
+
+      # Sur la PR de la branche (ou, à défaut, sur le commit) ; sans PR ouverte le commentaire
+      # n'est pas indispensable : l'échec de cette étape ne bloque pas la chaîne.
+      - name: Commenter la PR
+        if: (success() || failure()) && github.ref != 'refs/heads/main'
+        continue-on-error: true
+        env:
+          REPO_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          if [ -f rapport.md ]; then cml comment create rapport.md; fi
