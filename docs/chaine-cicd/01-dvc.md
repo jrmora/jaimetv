@@ -1,6 +1,6 @@
 # ① DVC — versionnement des données et du modèle
 
-> Cours : cahier05 (cours 06). Étape de la chaîne : 2. Statut : à faire.
+> Cours : cahier05 (cours 06). Étape de la chaîne : 2. Statut : en cours.
 
 ## Rôle dans la chaîne
 
@@ -26,9 +26,45 @@ fichiers `.dvc` (empreinte et taille), et le contenu est stocké dans un dépôt
 | Index des plongements de l'extrait | Évaluation sans recalculer les vecteurs |
 | Modèle ONNX et tokeniseur | Même modèle évalué et déployé |
 
+## Données versionnées
+
+| Fichier | Contenu | Produit par |
+|---|---|---|
+| `donnees/reference/catalogue.json.gz` | Extrait du catalogue : 8 963 titres, uniquement des données publiques TMDB ; identifiants du fournisseur remplacés par `<type>-<id TMDB>` ; empreinte SHA-256 vérifiée au chargement | `python -m chaine.evaluation.extraire_catalogue --db catalog.db` |
+| `donnees/evaluation/requetes.json` | 12 requêtes structurées avec l'interprétation attendue, 24 requêtes sémantiques (8 descriptions, 8 « parecido a », 8 thèmes) | Rédigé et relu à la main |
+| `donnees/evaluation/jugements.json` | Titres pertinents de chaque requête sémantique, choisis par l'expert du domaine | Page d'annotation |
+
+Les vecteurs ne sont pas versionnés : l'évaluation les recalcule avec le modèle de l'image
+évaluée (cache local dans `donnees/cache/`, ignoré par Git).
+
+### Constitution du jeu d'évaluation
+
+Une recommandation n'a pas de valeur réelle observable (cas 3 vu en classe) : un expert
+du domaine décide quels titres conviennent à chaque requête. Pour ne pas récompenser
+uniquement le modèle actuel, les candidats à juger viennent de sources indépendantes
+(*pooling*) :
+
+| Source | Candidats | Rôle |
+|---|---|---|
+| Modèle actuel (`Recommender`) | 12 premiers | Ce que l'application montre |
+| Recherche par mots-clés BM25 ([`recherche_mots_cles.py`](../../chaine/evaluation/recherche_mots_cles.py)) | 12 premiers, avec les mêmes filtres stricts | Système indépendant ; sert aussi de *baseline* à l'étape 3 |
+| Recommandations TMDB (requêtes « parecido a ») | 8 premières présentes dans le catalogue | Avis externe |
+
+Les candidats (24 au plus par requête, 543 au total) sont mélangés : l'expert ne sait pas
+d'où ils viennent. [`generer_candidats.py`](../../chaine/evaluation/generer_candidats.py)
+écrit une page d'annotation autonome (cases à cocher, sauvegarde automatique dans le
+navigateur, export de `jugements.json`).
+
 ## Fichiers
 
-À compléter à l'étape 2.
+| Fichier | Rôle |
+|---|---|
+| [`chaine/evaluation/catalogue_fige.py`](../../chaine/evaluation/catalogue_fige.py) | Extrait, chargement vérifié, catalogue figé qui remplace la base SQLite auprès du recommandeur, calcul des vecteurs |
+| [`chaine/evaluation/extraire_catalogue.py`](../../chaine/evaluation/extraire_catalogue.py) | Produit l'extrait à partir d'une copie de la base (jamais modifiée) |
+| [`chaine/evaluation/generer_candidats.py`](../../chaine/evaluation/generer_candidats.py), [`annotation_modele.html`](../../chaine/evaluation/annotation_modele.html) | Candidats et page d'annotation |
+| [`tests/test_chaine_evaluation.py`](../../tests/test_chaine_evaluation.py) | Tests de l'extrait, du catalogue figé et de BM25 (exigés par l'intégration continue) |
+
+Remote DVC : à compléter.
 
 ## Comment l'exécuter
 

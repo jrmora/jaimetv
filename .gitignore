@@ -29,3 +29,8 @@ models/
 
 # Course material (copyrighted, never publish)
 420-A61/
+
+# Chaîne CI/CD : données versionnées avec DVC (donnees/*.dvc) et fichiers intermédiaires régénérables
+donnees/cache/
+donnees/evaluation/candidats.json
+donnees/evaluation/annotation.html
