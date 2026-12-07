@@ -1,0 +1,5 @@
+{
+  "description": "Valeurs de la dernière version acceptée, mesurées dans GitHub Actions (x86). Provisoires (0) jusqu'à la première exécution de la chaîne.",
+  "tolerance": 0.02,
+  "metriques": {"ndcg_10": 0, "precision_10": 0, "mrr": 0, "comprehension": 0, "respect_filtres": 0}
+}

@@ -1,6 +1,6 @@
 # ③ GitHub Actions — intégration continue et build
 
-> Cours : cahier04 (cours 04). Étapes de la chaîne : 1, 3, 4 et 5. Statut : étape 1 terminée.
+> Cours : cahier04 (cours 04). Étapes de la chaîne : 1, 3, 4 et 5. Statut : étapes 1 et 3 terminées.
 
 ## Rôle dans la chaîne
 
@@ -27,7 +27,7 @@ hors de la production, et le résultat est visible dans la *pull request*.
 
 | Fichier | Rôle |
 |---|---|
-| [`.github/workflows/integration-continue.yml`](../../.github/workflows/integration-continue.yml) | Workflow d'intégration continue (étape 1) |
+| [`.github/workflows/integration-continue.yml`](../../.github/workflows/integration-continue.yml) | Workflow d'intégration continue (étapes 1 et 3) |
 | [`chaine/ci/resumer_tests.py`](../../chaine/ci/resumer_tests.py) | Ajoute au résumé de l'exécution un tableau des résultats de chaque suite |
 | [`updater.py`](../../updater.py) (`DEPLOYMENT_TESTS`) | Liste unique des modules de tests exigés avant un déploiement, utilisée par le workflow et par le déploiement de secours |
 
@@ -41,6 +41,20 @@ Le workflow *Intégration continue* :
 | Tâche `Tests JavaScript` | Node.js 22, `node --test` | Scripts de l'interface |
 | `concurrency` | Annule l'exécution précédente de la même branche | Ne pas gaspiller de minutes sur un commit dépassé |
 | `permissions: contents: read` | Lecture seule | Principe du moindre privilège |
+| Tâche `Évaluation du modèle` | Après les tests Python : `dvc pull`, évaluation, historique MLflow, barrière de qualité, commentaire CML | Voir ci-dessous et [04-mlflow.md](04-mlflow.md) |
+
+La tâche *Évaluation du modèle* :
+
+| Étape | Détail |
+|---|---|
+| Dépendances | `chaine/requirements.txt` (application + MLflow, boto3, DVC) |
+| `dvc pull` | Catalogue figé, requêtes et jugements depuis le stockage objet Oracle ; les clés viennent des secrets `OCI_S3_ACCESS_KEY` et `OCI_S3_SECRET` |
+| Caches | `actions/cache` garde le modèle (`models/`) et les vecteurs du catalogue (`donnees/cache/`), recalculés seulement si `semantic.py` ou le catalogue changent |
+| Historique MLflow | Téléchargé avant l'évaluation, renvoyé après, même si la barrière échoue (la régression reste tracée) |
+| Évaluation | `python -m chaine.evaluation.evaluer --barriere` ; code de sortie 1 si la qualité baisse |
+| Rapport | Résumé de l'exécution, artefact `evaluation-modele` et commentaire CML dans la PR (pas sur `main`) |
+| `permissions` | `pull-requests: write` pour le commentaire, seulement dans cette tâche |
+| `concurrency` | Groupe `historique-mlflow` : une évaluation à la fois, sans annulation |
 
 ## Comment l'exécuter
 
@@ -68,6 +82,9 @@ node --test tests/*.js
   par le workflow : les deux exigent exactement les mêmes tests.
 - **Verdict non reconnu** : Python 3.14 colore « OK » avec des codes ANSI même quand la
   sortie est redirigée ; le script de résumé les retire avant l'analyse.
+- **Vérification exigée** : la tâche *Évaluation du modèle* a été ajoutée aux
+  vérifications exigées de la règle « Protection de main » après sa première exécution
+  (GitHub ne propose qu'un nom de vérification déjà vu).
 - **Jeton GitHub** : pousser un fichier dans `.github/workflows/` exige la permission
   *Workflows* du jeton, en plus de *Contents*.
 

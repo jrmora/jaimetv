@@ -91,6 +91,13 @@ le service actuel sur les mêmes requêtes.
   fichiers sont marqués `export-ignore` dans [`.gitattributes`](../../.gitattributes),
   `updater.py` installe exactement le contenu du paquet, et un test vérifie que le paquet
   du dépôt ne contient aucun fichier caché.
+- **Une mise à jour de `updater.py` ne s'applique qu'à la mise à jour suivante** : le
+  premier clic sur *Actualizar* après cette correction a échoué (« Se restauró el código
+  anterior ») parce que c'est l'ancien `updater.py`, déjà chargé en mémoire, qui installait
+  le nouveau code ; il cherchait les fichiers désormais exclus du paquet. Le deuxième clic,
+  exécuté par le nouveau `updater.py`, a réussi. Toute modification du mécanisme de
+  déploiement doit donc rester compatible avec l'ancienne version pendant une mise à jour.
+  L'image Docker supprime ce problème : le code qui déploie n'est plus dans l'application.
 
 ## Lien avec le cours
 

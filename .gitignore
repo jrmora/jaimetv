@@ -32,5 +32,6 @@ models/
 
 # Chaîne CI/CD : données versionnées avec DVC (donnees/*.dvc) et fichiers intermédiaires régénérables
 donnees/cache/
+donnees/mlflow/
 donnees/evaluation/candidats.json
 donnees/evaluation/annotation.html

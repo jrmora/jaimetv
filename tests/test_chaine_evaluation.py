@@ -6,8 +6,10 @@ from pathlib import Path
 
 import numpy as np
 
+from chaine.evaluation import evaluer, metriques
 from chaine.evaluation.catalogue_fige import CatalogueFige, calculer_vecteurs, charger, enregistrer, extraire
 from chaine.evaluation.recherche_mots_cles import RechercheMotsCles
+from prompt_filters import PromptFilters
 from recommender import Recommender
 
 
@@ -79,6 +81,46 @@ class RechercheMotsClesTests(unittest.TestCase):
         self.assertGreater(scores[1], 0)
         self.assertEqual(scores[0], 0)
         self.assertIn("robo", recherche.mots_caracteristiques(1))
+
+
+class MetriquesTests(unittest.TestCase):
+    def test_ranking_metrics_reward_relevant_titles_at_the_top(self):
+        pertinents = {"a", "b"}
+        self.assertAlmostEqual(metriques.ndcg(["a", "b", "x"], pertinents, 3), 1.0)
+        self.assertLess(metriques.ndcg(["x", "a", "b"], pertinents, 3), 1.0)
+        self.assertEqual(metriques.ndcg(["x", "y"], pertinents, 2), 0.0)
+        self.assertAlmostEqual(metriques.precision(["x", "a", "b", "y"], pertinents, 4), 0.5)
+        self.assertAlmostEqual(metriques.rappel(["x", "a"], pertinents, 2), 0.5)
+        self.assertEqual(metriques.rappel(["a"], set(), 1), 0.0)
+        self.assertAlmostEqual(metriques.rang_reciproque(["x", "y", "b"], pertinents), 1 / 3)
+        self.assertEqual(metriques.rang_reciproque(["x"], pertinents), 0.0)
+
+    def test_judged_coverage_and_percentile(self):
+        self.assertAlmostEqual(metriques.couverture_jugee(["a", "x"], {"a"}, 2), 0.5)
+        self.assertEqual(metriques.couverture_jugee([], {"a"}, 2), 0.0)
+        self.assertAlmostEqual(metriques.centile([10, 20, 30, 40], 50), 25)
+        self.assertEqual(metriques.centile([], 95), 0.0)
+
+
+class BarriereTests(unittest.TestCase):
+    def test_comprehension_reports_only_fields_that_differ(self):
+        attendu = {"kinds": ["series", "movies"], "genres": ["Comedia"]}
+        conforme = PromptFilters(kinds=("movies", "series"), genres=["Comedia"])
+        self.assertEqual(evaluer.ecarts_comprehension(conforme, attendu), {})
+        ecarts = evaluer.ecarts_comprehension(PromptFilters(kinds=("movies",), genres=["Comedia"]), attendu)
+        self.assertEqual(list(ecarts), ["kinds"])
+
+    def test_gate_allows_the_tolerance_and_requires_beating_bm25(self):
+        reference = {"tolerance": 0.02, "metriques": {"ndcg_10": 0.70, "comprehension": 1.0}}
+
+        def resultats(ndcg, bm25=0.6):
+            return {"modele": {"ndcg_10": ndcg}, "mots_cles": {"ndcg_10": bm25}, "structurees": {"comprehension": 1.0}}
+
+        self.assertTrue(all(c[3] for c in evaluer.appliquer_barriere(resultats(0.685), reference)))
+        controles = evaluer.appliquer_barriere(resultats(0.67), reference)
+        self.assertEqual([c[0] for c in controles if not c[3]], ["NDCG@10"])
+        controles = evaluer.appliquer_barriere(resultats(0.70, bm25=0.72), reference)
+        self.assertEqual([c[0] for c in controles if not c[3]], ["NDCG@10 supérieur à BM25"])
 
 
 if __name__ == "__main__":
