@@ -353,6 +353,23 @@ class CatalogStore:
                     PRIMARY KEY (kind, record_id)
                 )
             """)
+            # One row per "Pick film with AI" request (what was asked and shown), for drift monitoring.
+            db.execute("""
+                CREATE TABLE IF NOT EXISTS pick_log (
+                    id INTEGER PRIMARY KEY,
+                    created_at TEXT NOT NULL,
+                    prompt TEXT NOT NULL,
+                    mode TEXT NOT NULL,
+                    page INTEGER NOT NULL,
+                    language TEXT NOT NULL,
+                    order_used TEXT,
+                    filters TEXT,
+                    total INTEGER NOT NULL,
+                    results TEXT NOT NULL,
+                    error TEXT,
+                    duration_ms REAL NOT NULL
+                )
+            """)
             # One vector per TMDB title for "Pick film with AI"; text_hash and model tell when it is stale.
             db.execute("""
                 CREATE TABLE IF NOT EXISTS semantic_vectors (
@@ -515,6 +532,18 @@ class CatalogStore:
             else:
                 db.executemany("DELETE FROM watchlist WHERE kind=? AND record_id=?", [(kind, item) for item in ids])
         return True
+
+    def log_pick(self, prompt, mode, page, language, total, results, duration_ms,
+                 order_used=None, filters=None, error=None):
+        """Record one "Pick film with AI" request; results are [kind, record_id, tmdb_id, score] rows."""
+        with self.connect() as db:
+            db.execute(
+                "INSERT INTO pick_log (created_at, prompt, mode, page, language, order_used, filters, total,"
+                " results, error, duration_ms) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
+                (datetime.now(timezone.utc).isoformat(timespec="seconds"), prompt, mode, page, language, order_used,
+                 None if filters is None else json.dumps(filters, ensure_ascii=False), total,
+                 json.dumps(results, ensure_ascii=False), error, round(duration_ms, 1)),
+            )
 
     def set_movie_watched(self, record_id, watched):
         return self.set_watched("movies", record_id, watched)

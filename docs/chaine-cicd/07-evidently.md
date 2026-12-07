@@ -27,9 +27,33 @@ ajouté à « Ma liste » après une recherche.
 | Référence : requêtes du jeu d'évaluation, extrait du catalogue (DVC) | Publication sur GitHub Pages |
 | Catalogue actuel | Alerte si la dérive dépasse un seuil |
 
+## Journalisation des requêtes (étape 2)
+
+Chaque requête de *Pick film with AI* ajoute une ligne à la table `pick_log` du catalogue
+SQLite de production (méthode `CatalogStore.log_pick`, appelée par la route `/pick` dans
+`app.py`). La journalisation commence avant Evidently pour accumuler des données réelles.
+
+| Colonne | Contenu | Usage pour le suivi |
+|---|---|---|
+| `created_at` | Date UTC | Fenêtres de comparaison (semaine, mois) |
+| `prompt` | Texte de la requête | Longueur, vocabulaire |
+| `mode` | `ai` ou `search` | Part de requêtes traitées par l'IA |
+| `page`, `language` | Page demandée, langue de l'interface | Filtrer les premières pages ; contexte |
+| `order_used` | `similar` (IA) ou `votes` | Part de requêtes qui utilisent le modèle |
+| `filters` | JSON : types, genres, thèmes, plateformes, années, durée, titre de référence, « no visto », texte libre, nombre d'avertissements | Distribution des caractéristiques demandées |
+| `total` | Nombre de résultats | Requêtes sans résultat |
+| `results` | JSON : `[type, id, id TMDB, score]` des titres affichés | Scores de similarité ; signal indirect |
+| `error` | Message si le modèle était indisponible | Disponibilité |
+| `duration_ms` | Temps de traitement | Performance |
+
+Le signal indirect (*y réel* approché) se calcule sans suivre les clics : un titre de
+`results` marqué « vu » (`watched_movies`, `watched_series`) ou ajouté à « Ma liste »
+(`watchlist`) après `created_at`. Une erreur d'écriture du journal n'empêche jamais
+d'afficher la réponse (avertissement dans le journal de l'application).
+
 ## Fichiers
 
-À compléter aux étapes 2 et 6.
+À compléter à l'étape 6.
 
 ## Comment l'exécuter
 
