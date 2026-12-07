@@ -36,15 +36,19 @@ présentation.
   Python sur une VM de 1 Gio). L'application fonctionne déjà sans IA si le modèle est
   indisponible.
 
-## D3. DagsHub pour le *remote* DVC et le serveur MLflow
+## D3. Stockage objet Oracle pour DVC et l'historique MLflow
 
-- **Options** : Google Drive (cahier05) + MLflow local ; stockage objet Oracle
-  (compatible S3) + MLflow local ; MLflow sur la VM ; DagsHub.
-- **Décision** : DagsHub.
-- **Critères** : accessible depuis GitHub Actions, *remote* DVC et serveur MLflow au même
-  endroit avec une interface web, aucune charge sur la VM. L'authentification Google
-  Drive depuis un runner est fragile, et un serveur MLflow ne tient pas dans la mémoire
-  restante de la VM.
+- **Options** : DagsHub (*remote* DVC + serveur MLflow) ; Google Drive (cahier05) ; stockage
+  objet Oracle (compatible S3) ; serveur MLflow sur la VM.
+- **Choix initial** : DagsHub. **Abandonné** le 7 décembre 2026 : inscriptions fermées
+  (« Registration is closed »).
+- **Décision** : seau privé `pickfilm-chaine` du stockage objet Oracle pour le *remote* DVC
+  et pour l'historique MLflow (fichiers des exécutions, artefacts) ; interface MLflow lancée
+  à la demande dans Docker sur le poste.
+- **Critères** : inclus dans le niveau gratuit (20 Gio, 50 000 requêtes par mois), API S3
+  utilisable depuis GitHub Actions avec une paire de clés, aucune charge sur la VM.
+  L'authentification Google Drive depuis un runner est fragile, et un serveur MLflow
+  permanent ne tient pas dans la mémoire restante de la VM.
 
 ## D4. Environnements : Docker Dev éphémère, Docker Prod avec approbation manuelle
 
@@ -90,3 +94,17 @@ présentation.
   Evidently.
 - **Attention** : les rapports contiennent des requêtes réelles ; ils ne doivent contenir
   aucune donnée privée (identifiants, configuration).
+
+## D11. Fin de l'essai gratuit Oracle : rester sur les ressources « Always Free »
+
+- **Contexte** : l'essai gratuit du compte Oracle a expiré le 22 novembre 2026. Les
+  ressources qui ne sont pas « Always Free » seront supprimées après le 21 décembre 2026.
+- **Vérification** : la VM est de forme `VM.Standard.E2.1.Micro`, étiquetée *Always Free* ;
+  le stockage objet reste gratuit jusqu'à 20 Gio. La chaîne n'est pas touchée.
+- **Risque restant** : Oracle peut récupérer une instance *Always Free* inactive (sur 7 jours,
+  95ᵉ centile du processeur et utilisation du réseau sous 20 %), ce qui est probable pour
+  une application peu utilisée.
+- **Mesures** : copie du catalogue téléchargée hors de la VM (bouton « Descargar copia
+  SQLite » de l'administration, 61,4 Mo le 7 décembre 2026) ; l'image Docker publiée par la
+  chaîne permet de redéployer sur une nouvelle VM en quelques minutes. Option à évaluer :
+  passage au paiement à l'usage (ressources gratuites conservées, alerte budgétaire).

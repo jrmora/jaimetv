@@ -1,0 +1,7 @@
+[core]
+    autostage = true
+    remote = oracle
+['remote "oracle"']
+    url = s3://pickfilm-chaine/dvc
+    endpointurl = https://axvhvnrnflqi.compat.objectstorage.ca-montreal-1.oraclecloud.com
+    region = ca-montreal-1

@@ -47,6 +47,6 @@ validé (①).
 ## Lien avec le cours
 
 Le cahier01 lance un serveur MLflow local et journalise un modèle de régression.
-PickFilm utilise le serveur MLflow de DagsHub, accessible depuis GitHub Actions, et
-ajoute une barrière de qualité comme dans l'exemple vu en classe (« le modèle ne passe
+PickFilm conserve l'historique MLflow dans le stockage objet Oracle (accessible depuis
+GitHub Actions), consulté avec l'interface MLflow lancée dans Docker, et ajoute une barrière de qualité comme dans l'exemple vu en classe (« le modèle ne passe
 en production que si la métrique dépasse le seuil »).

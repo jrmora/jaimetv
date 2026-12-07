@@ -20,7 +20,7 @@ hors de la production, et le résultat est visible dans la *pull request*.
 |---|---|
 | Code de la branche | Résultat des tests (Python 3.14 et 3.15, JavaScript) |
 | Données récupérées avec DVC (①) | Exécution MLflow avec métriques (④) |
-| Secrets GitHub (DagsHub, Oracle) | Image Docker publiée dans GHCR (*build*) |
+| Secrets GitHub (stockage objet Oracle, VM) | Image Docker publiée dans GHCR (*build*) |
 | | Résumé de l'exécution et rapport CML dans la PR |
 
 ## Fichiers

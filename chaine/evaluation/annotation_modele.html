@@ -31,7 +31,7 @@
 <header>
   <h1>Annotation experte du jeu d'évaluation — Pick film with AI</h1>
   <p>Pour chaque requête, cochez les titres que vous <strong>proposeriez vraiment</strong> à quelqu'un qui la fait. Les titres non cochés comptent comme non pertinents. Cochez ensuite « Requête terminée », même si aucun titre ne convient.</p>
-  <p><span id="progression"></span> · Enregistrement automatique dans ce navigateur. <button id="telecharger" type="button">Télécharger jugements.json</button></p>
+  <p><span id="progression"></span> · <strong id="enregistrement">Enregistrement dans ce navigateur seulement</strong> <button id="telecharger" type="button">Télécharger jugements.json</button></p>
 </header>
 <main id="requetes"></main>
 <script>
@@ -40,9 +40,42 @@ const DONNEES = /*DONNEES*/null;
 const CLE = `annotation-pickfilm-${DONNEES.catalogue.slice(0, 12)}`;
 const etat = JSON.parse(localStorage.getItem(CLE) || "{}");
 const cle = (candidat) => `${candidat.kind}:${candidat.tmdb_id}`;
+// Servie par chaine/evaluation/serveur_annotation.py : chaque décision est écrite sur le disque.
+const SERVEUR = location.protocol.startsWith("http");
+let envoi = null;
+
+function exporter() {
+  const jugements = {};
+  for (const requete of DONNEES.requetes) {
+    jugements[requete.id] = {
+      requete: requete.requete,
+      termine: etat[requete.id].termine,
+      candidats: requete.candidats.map((candidat) => [candidat.kind, candidat.tmdb_id]),
+      pertinents: etat[requete.id].pertinents.map((valeur) => { const [kind, id] = valeur.split(":"); return [kind, Number(id)]; }),
+    };
+  }
+  return { version: 1, catalogue: DONNEES.catalogue, modele_candidats: DONNEES.modele,
+           annote_le: new Date().toISOString(), jugements };
+}
+
+function enregistrerSurDisque() {
+  const statut = document.querySelector("#enregistrement");
+  clearTimeout(envoi);
+  envoi = setTimeout(async () => {
+    try {
+      const reponse = await fetch("/jugements", { method: "POST", headers: { "Content-Type": "application/json" },
+                                                  body: JSON.stringify(exporter()) });
+      if (!reponse.ok) throw new Error(reponse.status);
+      statut.textContent = `✅ Enregistré sur le disque à ${new Date().toLocaleTimeString("fr-CA")}`;
+    } catch {
+      statut.textContent = "⚠️ Échec de l'enregistrement : le serveur est-il arrêté ?";
+    }
+  }, 300);
+}
 
 function sauvegarder() {
   localStorage.setItem(CLE, JSON.stringify(etat));
+  if (SERVEUR) enregistrerSurDisque();
   const requetes = DONNEES.requetes.length;
   const terminees = DONNEES.requetes.filter((requete) => etat[requete.id]?.termine).length;
   const pertinents = Object.values(etat).reduce((somme, valeur) => somme + (valeur.pertinents || []).length, 0);
@@ -114,24 +147,27 @@ function afficher() {
 }
 
 document.querySelector("#telecharger").addEventListener("click", () => {
-  const jugements = {};
-  for (const requete of DONNEES.requetes) {
-    jugements[requete.id] = {
-      requete: requete.requete,
-      termine: etat[requete.id].termine,
-      candidats: requete.candidats.map((candidat) => [candidat.kind, candidat.tmdb_id]),
-      pertinents: etat[requete.id].pertinents.map((valeur) => { const [kind, id] = valeur.split(":"); return [kind, Number(id)]; }),
-    };
-  }
-  const contenu = { version: 1, catalogue: DONNEES.catalogue, modele_candidats: DONNEES.modele,
-                    annote_le: new Date().toISOString(), jugements };
   const lien = document.createElement("a");
-  lien.href = URL.createObjectURL(new Blob([JSON.stringify(contenu, null, 1)], { type: "application/json" }));
+  lien.href = URL.createObjectURL(new Blob([JSON.stringify(exporter(), null, 1)], { type: "application/json" }));
   lien.download = "jugements.json";
+  document.body.append(lien);
   lien.click();
+  lien.remove();
 });
 
-afficher();
+async function demarrer() {
+  if (SERVEUR) {
+    // Les décisions déjà enregistrées sur le disque priment sur celles du navigateur.
+    const enregistre = await (await fetch("/jugements")).json();
+    for (const [id, valeur] of Object.entries(enregistre.jugements || {})) {
+      etat[id] = { termine: Boolean(valeur.termine), pertinents: valeur.pertinents.map(([kind, tmdbId]) => `${kind}:${tmdbId}`) };
+    }
+    document.querySelector("#enregistrement").textContent = "✅ Enregistrement automatique sur le disque";
+  }
+  afficher();
+}
+
+demarrer();
 </script>
 </body>
 </html>

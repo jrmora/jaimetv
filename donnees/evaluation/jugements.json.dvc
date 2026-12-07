@@ -1,0 +1,5 @@
+outs:
+- md5: fc28daaba6a1fcfd6bbba09a1c3f65e8
+  size: 37306
+  hash: md5
+  path: jugements.json
