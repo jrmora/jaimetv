@@ -1,5 +1,8 @@
+import json
 import re
+import sqlite3
 import tempfile
+from contextlib import closing
 import unittest
 from pathlib import Path
 from unittest.mock import patch
@@ -106,6 +109,34 @@ class PickPageTests(unittest.TestCase):
             page = self.page("/pick?q=algo+raro+y+oscuro")
         self.assertIn("No se pudo cargar el modelo.", page)
         self.assertNotIn("catalog-card", page)
+
+    def logged(self):
+        with closing(sqlite3.connect(self.store.path)) as db:
+            db.row_factory = sqlite3.Row
+            return [dict(row) for row in db.execute("SELECT * FROM pick_log ORDER BY id")]
+
+    def test_each_request_is_logged_for_drift_monitoring(self):
+        self.client.set_cookie("lang", "fr")
+        self.page("/pick?q=comedias")
+        self.page("/pick?q=Batman")
+        self.page("/pick")
+        ai, search = self.logged()
+        self.assertEqual((ai["prompt"], ai["mode"], ai["page"], ai["order_used"], ai["total"], ai["language"]),
+                         ("comedias", "ai", 1, "votes", 2, "fr"))
+        self.assertEqual(json.loads(ai["filters"])["genres"], ["comedia"])
+        self.assertEqual(json.loads(ai["results"]), [["movies", "10", 1, 50.0], ["series", "20", 2, 30.0]])
+        self.assertIsNone(ai["error"])
+        self.assertGreaterEqual(ai["duration_ms"], 0)
+        self.assertRegex(ai["created_at"], r"^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}\+00:00$")
+        self.assertEqual((search["prompt"], search["mode"], search["total"], search["order_used"]), ("Batman", "search", 2, None))
+
+    def test_model_failures_are_logged_and_logging_never_breaks_the_page(self):
+        with patch.object(self.app.config["RECOMMENDER"], "recommend",
+                          side_effect=SemanticUnavailable("No se pudo cargar el modelo.")):
+            self.page("/pick?q=algo+raro+y+oscuro")
+        self.assertEqual(self.logged()[0]["error"], "No se pudo cargar el modelo.")
+        with patch.object(self.store, "log_pick", side_effect=sqlite3.OperationalError("database is locked")):
+            self.assertIn("catalog-card", self.page("/pick?q=comedias"))
 
     def test_invalid_requests(self):
         for url in ("/pick?q=x&mode=other", "/pick?q=" + "a" * 301, "/pick?q=comedias&page=0"):

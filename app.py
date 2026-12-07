@@ -662,7 +662,9 @@ def create_app(db_path=None):
         if mode not in {"auto", "ai", "search"} or len(prompt) > 300:
             abort(400, description=_("Petición inválida: escribe hasta 300 caracteres."))
         page = page_number()
+        started = time.perf_counter()
         context = {"prompt": prompt, "mode_used": None, "message": None}
+        logged = {"total": 0, "results": [], "error": None}
         use_search = bool(prompt) and (mode == "search" or (
             mode == "auto" and looks_like_title(prompt, recommender.parse(prompt))))
         if use_search:
@@ -677,18 +679,38 @@ def create_app(db_path=None):
                     found["items"] = found["items"][:PAGE_SIZE]
                     card_provider_icons(found)
                 context.update(mode_used="search", classic=classic)
+                logged.update(total=sum(found["total"] for found in classic.values()), results=[
+                    [kind, item["id"], None, None] for kind, found in classic.items() for item in found["items"]])
         if prompt and not use_search:
             try:
                 found = recommender.recommend(prompt, page)
             except SemanticUnavailable as exc:
                 context["message"] = translated(error_message(exc))
+                logged["error"] = str(exc)
             else:
+                filters = found["filters"]
+                logged.update(total=found["total"], order_used=found["order"], results=[
+                    [item["kind"], item["record_id"], item["tmdb_id"], round(item["score"], 4)] for item in found["items"]
+                ], filters={
+                    "kinds": list(filters.kinds), "genres": filters.genres, "excluded_genres": filters.excluded_genres,
+                    "themes": filters.themes, "providers": filters.providers, "unknown_providers": filters.unknown_providers,
+                    "year_min": filters.year_min, "year_max": filters.year_max, "runtime_min": filters.runtime_min,
+                    "runtime_max": filters.runtime_max, "reference": filters.reference, "unseen": filters.unseen,
+                    "free_text": filters.free_text, "notes": len(found["notes"]),
+                })
                 result = {"items": pick_cards(found["items"]), "total": found["total"],
                           "page": found["page"], "pages": found["pages"]}
                 context.update(
                     mode_used="ai", result=result, understood=found["understood"], notes=found["notes"],
                     order=found["order"], pagination=page_links(result, "pick", {"q": prompt, "mode": mode}),
                 )
+        if prompt:
+            try:
+                store.log_pick(prompt, context["mode_used"] or "ai", page, current_language(),
+                               duration_ms=(time.perf_counter() - started) * 1000, **logged)
+            except (sqlite3.Error, OSError):
+                # Monitoring data must never cost the user their answer.
+                app.logger.warning("No se pudo registrar la petición de Pick film with AI.", exc_info=True)
         return render_template("pick.html", active="pick", labels=LABELS, examples=PROMPT_EXAMPLES, **context)
 
     @app.get("/movies", defaults={"kind": "movies"})

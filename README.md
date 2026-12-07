@@ -870,6 +870,11 @@ apetece (*Una comedia de los 90 de menos de hora y media en Netflix*, *Algo pare
 Shrek*), responde la IA. Un enlace permite cambiar de modo, y si la búsqueda clásica
 no encuentra nada, contesta la IA.
 
+Cada petición queda registrada en la tabla `pick_log` del catálogo (petición, modo,
+filtros entendidos, número de resultados, títulos mostrados con su puntuación y
+duración) para el seguimiento de la deriva con Evidently; ver
+[docs/chaine-cicd/07-evidently.md](docs/chaine-cicd/07-evidently.md).
+
 Mientras el campo está vacío, la página muestra ejemplos agrupados por capacidad
 (género y tipo, plataforma, época y duración, temas, descripción libre, parecido a un
 título, lo que no has visto y búsqueda clásica); cada ejemplo es un enlace que lanza
