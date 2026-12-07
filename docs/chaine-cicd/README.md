@@ -33,7 +33,7 @@ flowchart LR
     direction TB
     github["② GitHub<br/>gestionnaire de code source"]
     dvc["① DVC<br/>données et modèle versionnés"]
-    depot[("Dépôt de données<br/>DagsHub")]
+    depot[("Dépôt de données<br/>stockage objet Oracle")]
     actions["③ GitHub Actions<br/>tests, évaluation, build"]
     mlflow["④ MLflow<br/>métriques + modèle"]
     build["Build<br/>image Docker (GHCR)"]
@@ -61,10 +61,10 @@ flowchart LR
 
 | # | Composante | Rôle dans PickFilm | Page |
 |---|---|---|---|
-| ① | DVC ↔ dépôt de données (DagsHub) | Versionne le jeu d'évaluation, l'extrait du catalogue de référence, l'index des plongements (*embeddings*) et le modèle ONNX. GitHub Actions les récupère avec `dvc pull`. | [01-dvc.md](01-dvc.md) |
+| ① | DVC ↔ dépôt de données (stockage objet Oracle) | Versionne le jeu d'évaluation, l'extrait du catalogue de référence, l'index des plongements (*embeddings*) et le modèle ONNX. GitHub Actions les récupère avec `dvc pull`. | [01-dvc.md](01-dvc.md) |
 | ② | GitHub (gestionnaire de code source) | Branches et *pull requests*, branche `main` protégée. Le *push* déclenche toute la chaîne. | [02-github.md](02-github.md) |
 | ③ | GitHub Actions | Orchestre la chaîne : tests, `dvc pull`, évaluation, *build* et image. Renvoie le résultat à GitHub (vérification de la PR et rapport CML avec les métriques). | [03-github-actions.md](03-github-actions.md) |
-| ④ | MLflow (DagsHub) | Journalise les paramètres, les métriques et le modèle de chaque exécution. La barrière de qualité compare les résultats à la référence (*baseline*). | [04-mlflow.md](04-mlflow.md) |
+| ④ | MLflow (historique dans le stockage objet Oracle) | Journalise les paramètres, les métriques et le modèle de chaque exécution. La barrière de qualité compare les résultats à la référence (*baseline*). | [04-mlflow.md](04-mlflow.md) |
 | Build | *Build* Docker | Image application + modèle, publiée dans GHCR avec l'identifiant (SHA) du commit. | [05-docker-dev.md](05-docker-dev.md) |
 | ⑤ | Docker Dev | L'image est lancée dans GitHub Actions (conteneur éphémère) avec le catalogue de test. Tests de fumée : le conteneur démarre, `/pick` répond et l'IA répond. | [05-docker-dev.md](05-docker-dev.md) |
 | ⑥ | Docker Prod | Après approbation manuelle, Oracle télécharge la même image et la démarre avec le vrai `catalog.db` dans un volume. Il reçoit les données en direct (les vraies requêtes des utilisateurs). | [06-docker-prod.md](06-docker-prod.md) |
@@ -80,8 +80,8 @@ sequenceDiagram
   actor Dev as Développeur
   participant GH as ② GitHub
   participant GA as ③ GitHub Actions
-  participant DVC as ① DVC (DagsHub)
-  participant ML as ④ MLflow (DagsHub)
+  participant DVC as ① DVC (Oracle)
+  participant ML as ④ MLflow (Oracle)
   participant REG as GHCR
   participant PROD as ⑥ Oracle (Docker Prod)
 
@@ -109,6 +109,7 @@ flowchart TB
   subgraph Mac["Poste du développeur (macOS)"]
     code["Code + DVC"]
     composeLocal["Docker Dev local<br/>(docker compose)"]
+    interfaceMlflow["Interface MLflow<br/>(Docker, à la demande)"]
   end
   subgraph GitHubCloud["GitHub"]
     depotCode["Dépôt jrmora/jaimetv"]
@@ -116,9 +117,9 @@ flowchart TB
     ghcr["GHCR<br/>images Docker"]
     pages["GitHub Pages<br/>documentation et rapports"]
   end
-  subgraph DagsHub["DagsHub"]
+  subgraph Stockage["Stockage objet Oracle (seau pickfilm-chaine)"]
     remoteDvc["Remote DVC"]
-    serveurMlflow["Serveur MLflow"]
+    serveurMlflow["Historique MLflow"]
   end
   subgraph Oracle["VM Oracle (1 Gio de RAM, 2 cœurs)"]
     caddy["Proxy HTTPS (Caddy)"]
@@ -135,6 +136,7 @@ flowchart TB
   runners --> ghcr
   runners --> pages
   ghcr --> conteneur
+  interfaceMlflow --> serveurMlflow
   caddy --> conteneur
   conteneur --- volume
 ```
@@ -153,7 +155,7 @@ flowchart TB
 |---|---|---|
 | 0 | Documentation, Dockerfile, mesure de la mémoire de Docker sur Oracle | Terminée : Docker tient dans la VM |
 | 1 | ②③ Protection de `main`, workflow de tests à chaque *push* | Terminée |
-| 2 | ① Jeu d'évaluation validé, extrait du catalogue, remote DVC ; journalisation des requêtes en production (pour accumuler des données réelles) | À faire |
+| 2 | ① Jeu d'évaluation validé (24 requêtes, 314 titres pertinents), extrait du catalogue, *remote* DVC ; journalisation des requêtes en production | Terminée |
 | 3 | ④ Script d'évaluation, MLflow, référence, barrière de qualité, rapport CML | À faire |
 | 4 | Build + ⑤ Docker Dev : image dans GHCR, conteneur éphémère, tests de fumée | À faire |
 | 5 | ⑥ Docker Prod : déploiement sur Oracle avec approbation manuelle, vérification de santé, retour arrière | À faire |

@@ -1,6 +1,6 @@
 # ① DVC — versionnement des données et du modèle
 
-> Cours : cahier05 (cours 06). Étape de la chaîne : 2. Statut : en cours.
+> Cours : cahier05 (cours 06). Étape de la chaîne : 2. Statut : terminé.
 
 ## Rôle dans la chaîne
 
@@ -64,7 +64,45 @@ navigateur, export de `jugements.json`).
 | [`chaine/evaluation/generer_candidats.py`](../../chaine/evaluation/generer_candidats.py), [`annotation_modele.html`](../../chaine/evaluation/annotation_modele.html) | Candidats et page d'annotation |
 | [`tests/test_chaine_evaluation.py`](../../tests/test_chaine_evaluation.py) | Tests de l'extrait, du catalogue figé et de BM25 (exigés par l'intégration continue) |
 
-Remote DVC : à compléter.
+| [`chaine/evaluation/serveur_annotation.py`](../../chaine/evaluation/serveur_annotation.py) | Sert la page d'annotation sur `127.0.0.1:8765` et écrit chaque décision sur le disque (`jugements.json`) |
+| [`chaine/dvc/dvc.sh`](../../chaine/dvc/dvc.sh) | Lance DVC sur le poste avec les identifiants lus dans le trousseau macOS |
+
+## Dépôt distant (*remote*)
+
+| Paramètre | Valeur |
+|---|---|
+| Service | Stockage objet Oracle Cloud (API compatible S3), niveau gratuit (20 Gio) |
+| Emplacement | `s3://pickfilm-chaine/dvc` (seau privé, région `ca-montreal-1`) |
+| Point d'accès | `https://axvhvnrnflqi.compat.objectstorage.ca-montreal-1.oraclecloud.com` (dans [`.dvc/config`](../../.dvc/config)) |
+| Identifiants | Clé secrète client Oracle (*Customer Secret Key*) : trousseau macOS sur le poste, secrets du dépôt dans GitHub Actions ; jamais dans le dépôt |
+
+## Comment l'exécuter
+
+```bash
+chaine/dvc/dvc.sh add donnees/evaluation/jugements.json   # suivre un nouveau fichier ou une nouvelle version
+git add donnees/evaluation/jugements.json.dvc && git commit -m "…"
+chaine/dvc/dvc.sh push                                    # envoyer le contenu vers le seau
+chaine/dvc/dvc.sh pull                                    # récupérer les données d'un commit
+```
+
+## Comment vérifier
+
+- `chaine/dvc/dvc.sh status -c` : « Cache and remote 'oracle' are in sync ».
+- Aller-retour validé le 7 décembre 2026 : cache local et données supprimés, `dvc pull`,
+  empreintes SHA-256 identiques pour les trois fichiers.
+
+## Difficultés rencontrées et solutions
+
+- **DagsHub fermé aux inscriptions** (« Registration is closed ») : le *remote* prévu
+  n'était plus disponible. Remplacé par le stockage objet Oracle, déjà inclus dans le
+  niveau gratuit du compte (voir [decisions.md](decisions.md), D3).
+- **Annotation perdue** : la page ouverte comme fichier local (`file://`) n'enregistrait
+  les décisions que dans le navigateur, invisibles pour la chaîne. Remplacée par un petit
+  serveur local qui écrit chaque décision sur le disque ; les cinq premières requêtes ont
+  été importées depuis un export.
+- **Paquet du déploiement de secours** : `dvc add` crée des `.gitignore` dans `donnees/`,
+  fichiers cachés refusés par le bouton *Actualizar* ; `donnees` est marqué
+  `export-ignore` (les données ne servent pas à l'exécution) et exclu de l'image Docker.
 
 ## Comment l'exécuter
 
@@ -80,6 +118,6 @@ Remote DVC : à compléter.
 
 ## Lien avec le cours
 
-Le cahier05 utilise Google Drive comme *remote*. PickFilm utilise DagsHub, qui offre au
-même endroit un *remote* DVC et un serveur MLflow accessibles depuis GitHub Actions
-(voir [decisions.md](decisions.md)).
+Le cahier05 utilise Google Drive comme *remote*. PickFilm utilise le stockage objet
+Oracle (compatible S3) : accessible depuis GitHub Actions avec une simple paire de clés,
+sans la connexion interactive de Google Drive (voir [decisions.md](decisions.md)).

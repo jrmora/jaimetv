@@ -1,4 +1,4 @@
-# Fichiers des outils de la chaîne CI/CD : inutiles à l'exécution de l'application.
+# Fichiers des outils de la chaîne CI/CD et données versionnées avec DVC : inutiles à l'exécution.
 # Ils sont exclus du paquet de déploiement (git archive) du bouton « Actualizar »,
 # qui refuse tout fichier caché (voir updater.py et tests/test_updater.py).
 .gitattributes export-ignore
@@ -6,3 +6,4 @@
 .dvcignore export-ignore
 .github export-ignore
 .dvc export-ignore
+donnees export-ignore

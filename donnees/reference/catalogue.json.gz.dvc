@@ -1,0 +1,5 @@
+outs:
+- md5: cf038c0a947f22909594ec1ec714e1b7
+  size: 2129899
+  hash: md5
+  path: catalogue.json.gz

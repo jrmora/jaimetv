@@ -17,6 +17,9 @@ models/
 __pycache__/
 **/__pycache__/
 notebooks/
+donnees/
+.dvc/
+.dvcignore
 tests/
 docs/
 deploy/
