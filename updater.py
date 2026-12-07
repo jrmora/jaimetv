@@ -18,7 +18,7 @@ DEPLOYMENT_TESTS = (
     "test_kids_categories", "test_performance", "test_database_concurrency", "test_recommendations",
     "test_watchlist", "test_trailer_player", "test_admin", "test_auth", "test_updater", "test_web_sync",
     "test_watched", "test_banned", "test_prompt_filters", "test_semantic", "test_semantic_index",
-    "test_recommender", "test_pick", "test_i18n",
+    "test_recommender", "test_pick", "test_i18n", "test_chaine_evaluation",
 )
 
 

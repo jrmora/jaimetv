@@ -1,0 +1,137 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Annotation experte — Pick film with AI</title>
+<style>
+  :root { color-scheme: light dark; --bord: #8884; --accent: #2f6fde; }
+  body { font: 15px/1.45 system-ui, sans-serif; margin: 0; }
+  header { position: sticky; top: 0; z-index: 1; padding: .75rem 1.25rem; background: Canvas; border-bottom: 1px solid var(--bord); }
+  header h1 { font-size: 1.15rem; margin: 0 0 .25rem; }
+  header p { margin: .2rem 0; }
+  main { max-width: 980px; margin: 0 auto; padding: 1rem 1.25rem 4rem; }
+  section { border: 1px solid var(--bord); border-radius: 10px; padding: 1rem; margin: 1rem 0; }
+  section.termine { opacity: .65; }
+  h2 { font-size: 1.1rem; margin: 0; }
+  .compris { color: GrayText; margin: .25rem 0 .75rem; font-size: .9rem; }
+  label.candidat { display: grid; grid-template-columns: 1.6rem 1fr; gap: .25rem .5rem; padding: .5rem; border-radius: 8px; cursor: pointer; }
+  label.candidat:hover { background: #8881; }
+  label.candidat.pertinent { background: #2f6fde22; }
+  label.candidat input { margin-top: .25rem; width: 1.1rem; height: 1.1rem; }
+  .titre { font-weight: 600; }
+  .meta { color: GrayText; font-size: .85rem; }
+  .texte { grid-column: 2; font-size: .9rem; }
+  .fin { margin-top: .75rem; padding-top: .75rem; border-top: 1px dashed var(--bord); font-weight: 600; }
+  button { font: inherit; padding: .45rem .9rem; border-radius: 8px; border: 1px solid var(--accent); background: var(--accent); color: white; cursor: pointer; }
+  a { color: var(--accent); }
+</style>
+</head>
+<body>
+<header>
+  <h1>Annotation experte du jeu d'évaluation — Pick film with AI</h1>
+  <p>Pour chaque requête, cochez les titres que vous <strong>proposeriez vraiment</strong> à quelqu'un qui la fait. Les titres non cochés comptent comme non pertinents. Cochez ensuite « Requête terminée », même si aucun titre ne convient.</p>
+  <p><span id="progression"></span> · Enregistrement automatique dans ce navigateur. <button id="telecharger" type="button">Télécharger jugements.json</button></p>
+</header>
+<main id="requetes"></main>
+<script>
+"use strict";
+const DONNEES = /*DONNEES*/null;
+const CLE = `annotation-pickfilm-${DONNEES.catalogue.slice(0, 12)}`;
+const etat = JSON.parse(localStorage.getItem(CLE) || "{}");
+const cle = (candidat) => `${candidat.kind}:${candidat.tmdb_id}`;
+
+function sauvegarder() {
+  localStorage.setItem(CLE, JSON.stringify(etat));
+  const requetes = DONNEES.requetes.length;
+  const terminees = DONNEES.requetes.filter((requete) => etat[requete.id]?.termine).length;
+  const pertinents = Object.values(etat).reduce((somme, valeur) => somme + (valeur.pertinents || []).length, 0);
+  document.querySelector("#progression").textContent = `${terminees} / ${requetes} requêtes terminées · ${pertinents} titres pertinents`;
+}
+
+function afficher() {
+  const conteneur = document.querySelector("#requetes");
+  for (const requete of DONNEES.requetes) {
+    etat[requete.id] ??= { termine: false, pertinents: [] };
+    const section = document.createElement("section");
+    section.classList.toggle("termine", etat[requete.id].termine);
+    const titre = document.createElement("h2");
+    titre.textContent = `${requete.id} · « ${requete.requete} »`;
+    const compris = document.createElement("p");
+    compris.className = "compris";
+    compris.textContent = `Compris par l'application : ${requete.compris.join(" · ") || "—"}`;
+    section.append(titre, compris);
+    for (const candidat of requete.candidats) {
+      const ligne = document.createElement("label");
+      ligne.className = "candidat";
+      const case_ = document.createElement("input");
+      case_.type = "checkbox";
+      case_.checked = etat[requete.id].pertinents.includes(cle(candidat));
+      ligne.classList.toggle("pertinent", case_.checked);
+      case_.addEventListener("change", () => {
+        const liste = new Set(etat[requete.id].pertinents);
+        case_.checked ? liste.add(cle(candidat)) : liste.delete(cle(candidat));
+        etat[requete.id].pertinents = [...liste];
+        ligne.classList.toggle("pertinent", case_.checked);
+        sauvegarder();
+      });
+      const entete = document.createElement("div");
+      const nom = document.createElement("span");
+      nom.className = "titre";
+      nom.textContent = candidat.titre;
+      const meta = document.createElement("span");
+      meta.className = "meta";
+      const autres = candidat.titres.length ? ` (${candidat.titres.join(", ")})` : "";
+      meta.textContent = `${autres} · ${candidat.annee ?? "?"} · ${candidat.kind === "movies" ? "Film" : "Série"} · ${candidat.genres.join(", ")} · `;
+      const lien = document.createElement("a");
+      lien.href = `https://www.themoviedb.org/${candidat.kind === "movies" ? "movie" : "tv"}/${candidat.tmdb_id}?language=es-ES`;
+      lien.target = "_blank";
+      lien.rel = "noopener noreferrer";
+      lien.textContent = "TMDB";
+      meta.append(lien);
+      entete.append(nom, meta);
+      const texte = document.createElement("div");
+      texte.className = "texte";
+      texte.textContent = candidat.texte.length > 420 ? `${candidat.texte.slice(0, 420)}…` : candidat.texte;
+      ligne.append(case_, entete, document.createElement("span"), texte);
+      section.append(ligne);
+    }
+    const fin = document.createElement("label");
+    fin.className = "fin";
+    const termine = document.createElement("input");
+    termine.type = "checkbox";
+    termine.checked = etat[requete.id].termine;
+    termine.addEventListener("change", () => {
+      etat[requete.id].termine = termine.checked;
+      section.classList.toggle("termine", termine.checked);
+      sauvegarder();
+    });
+    fin.append(termine, " Requête terminée");
+    section.append(fin);
+    conteneur.append(section);
+  }
+  sauvegarder();
+}
+
+document.querySelector("#telecharger").addEventListener("click", () => {
+  const jugements = {};
+  for (const requete of DONNEES.requetes) {
+    jugements[requete.id] = {
+      requete: requete.requete,
+      termine: etat[requete.id].termine,
+      candidats: requete.candidats.map((candidat) => [candidat.kind, candidat.tmdb_id]),
+      pertinents: etat[requete.id].pertinents.map((valeur) => { const [kind, id] = valeur.split(":"); return [kind, Number(id)]; }),
+    };
+  }
+  const contenu = { version: 1, catalogue: DONNEES.catalogue, modele_candidats: DONNEES.modele,
+                    annote_le: new Date().toISOString(), jugements };
+  const lien = document.createElement("a");
+  lien.href = URL.createObjectURL(new Blob([JSON.stringify(contenu, null, 1)], { type: "application/json" }));
+  lien.download = "jugements.json";
+  lien.click();
+});
+
+afficher();
+</script>
+</body>
+</html>
