@@ -1,7 +1,7 @@
 # Build et ⑤ Docker Dev — image et conteneur éphémère
 
 > Cours : cahier03 (Docker et Kubernetes) et cahier02 (projet Flask). Étapes de la chaîne :
-> 0 et 4. Statut : en cours (Dockerfile).
+> 0 et 4. Statut : terminée.
 
 ## Rôle dans la chaîne
 
@@ -24,7 +24,7 @@ code : c'est le principe « construire une fois, déployer partout ».
 |---|---|
 | Code de la branche, `requirements.txt` | Image `ghcr.io/jrmora/jaimetv:<sha>` |
 | Modèle ONNX et tokeniseur (empreintes fixées dans `semantic.py`) | Conteneur Docker Dev démarré dans le runner |
-| Extrait du catalogue (DVC) | Résultat des tests de fumée |
+| Catalogue figé (DVC) → catalogue d'essai | Résultat des tests de fumée (résumé de l'exécution) |
 
 ## Fichiers
 
@@ -33,6 +33,41 @@ code : c'est le principe « construire une fois, déployer partout ».
   développement.
 - [`chaine/docker/preparer_modele.py`](../../chaine/docker/preparer_modele.py) :
   télécharge le modèle pendant le *build* et vérifie l'empreinte SHA-256 de chaque fichier.
+- [`chaine/docker/catalogue_essai.py`](../../chaine/docker/catalogue_essai.py) : construit
+  le catalogue d'essai de Docker Dev (les 300 films et 100 séries les plus votés du
+  catalogue figé) et l'indexe pour l'IA avec le modèle de l'image.
+- [`chaine/docker/tests_fumee.py`](../../chaine/docker/tests_fumee.py) : tests de fumée
+  HTTP du conteneur et résumé de l'exécution.
+- Tâche *Image et Docker Dev* du workflow
+  [`integration-continue.yml`](../../.github/workflows/integration-continue.yml).
+
+## Docker Dev dans GitHub Actions
+
+Après les tests et l'évaluation du modèle, la tâche *Image et Docker Dev* :
+
+```mermaid
+flowchart LR
+    A[Build de l'image<br/>cache GitHub Actions] --> B[Catalogue d'essai<br/>construit et indexé<br/>par l'image]
+    B --> C[Conteneur Docker Dev<br/>état healthy]
+    C --> D[Tests de fumée]
+    D -->|main seulement| E[Publication GHCR<br/>:sha et :main]
+```
+
+| Test de fumée | Vérifie |
+|---|---|
+| `/health` | Le serveur répond |
+| `/movies` | Le catalogue s'affiche (au moins une fiche) |
+| `/pick` | La page de l'IA s'affiche |
+| IA : description libre | Le modèle est utilisé : tri « por parecido », au moins une fiche, aucune note ⚠ |
+| IA : genre et thème | Les filtres sont compris (« Género: comedia ») |
+| Recherche par titre | La recherche classique trouve « Interstellar » |
+| Journal des requêtes | Les requêtes IA sont enregistrées dans `pick_log` (données de ⑦) |
+| Journaux du conteneur | Aucune trace d'erreur Python |
+
+L'image n'est construite qu'une fois : celle qui passe les tests de fumée est celle qui est
+publiée, sous deux étiquettes : le SHA du commit (immuable, utilisé par le déploiement de
+l'étape 5) et `main` (la dernière). Sur les autres branches, l'image est construite et
+testée, mais pas publiée (voir [decisions.md](decisions.md), D12).
 
 Choix de l'image :
 
@@ -54,8 +89,16 @@ docker build --build-context modeles=models -t pickfilm:local .
 docker run -d --name pickfilm -p 127.0.0.1:5090:5050 -v "$PWD/donnees:/donnees" pickfilm:local
 ```
 
-L'application est alors sur <http://127.0.0.1:5090/>. Docker Dev dans GitHub Actions :
-à compléter à l'étape 4.
+L'application est alors sur <http://127.0.0.1:5090/>. Docker Dev comme dans GitHub
+Actions, avec le catalogue d'essai (catalogue figé récupéré par `chaine/dvc/dvc.sh pull`) :
+
+```bash
+mkdir -p /tmp/donnees-dev && chmod 777 /tmp/donnees-dev
+docker run --rm -v "$PWD/donnees/reference:/reference:ro" -v /tmp/donnees-dev:/donnees \
+  --entrypoint python pickfilm:local -m chaine.docker.catalogue_essai
+docker run -d --name pickfilm-dev -p 127.0.0.1:5090:5050 -v /tmp/donnees-dev:/donnees pickfilm:local
+python3 chaine/docker/tests_fumee.py --image pickfilm:local
+```
 
 ## Comment vérifier
 
@@ -71,11 +114,25 @@ copie du catalogue (8 963 titres) :
 | `/pick` « comedias de navidad » (premier appel, chargement du modèle) | 1,8 s, 20 cartes |
 | `/pick` « parecido a shrek », « Tom Hanks » | 0,2 s, 20 cartes |
 
+Docker Dev sur le poste (8 décembre 2026) : catalogue d'essai de 400 titres indexé dans
+l'image en 15 s, conteneur `healthy`, 8 tests de fumée réussis (IA : 0,5 s au premier
+appel, puis moins de 30 ms), 269 Mio de mémoire.
+
 La mémoire est du même ordre que sans Docker sur la VM (≈ 346 Mio, pic ≈ 397 Mio) : le
 conteneur lui-même n'ajoute presque rien. Reste à mesurer le démon Docker sur la VM
 (voir [06-docker-prod.md](06-docker-prod.md)).
 
 ## Difficultés rencontrées et solutions
+
+- **L'IA peut « répondre » sans modèle** : sans fichier de modèle, l'application ne plante
+  pas ; elle se rabat sur les titres les plus votés avec une note ⚠. Une première version
+  des tests de fumée passait donc même avec un dossier de modèle inexistant (essai
+  volontaire avec `IPTV_MODEL_DIR=/inexistant`). Le test exige désormais le tri « por
+  parecido » et l'absence de note ⚠ ; il échoue bien dans ce cas.
+- **Catalogue de test** : le vrai `catalog.db` contient des données privées (fournisseur
+  IPTV) et ne peut pas aller dans GitHub Actions. Le catalogue d'essai est reconstruit à
+  partir du catalogue figé (données publiques de TMDB) ; un test vérifie que le texte lu
+  par l'IA est identique à celui du catalogue figé.
 
 - **Téléchargement du modèle bloqué par le réseau du poste** : le réseau d'entreprise
   intercepte les certificats TLS et Hugging Face est refusé pendant le *build*.

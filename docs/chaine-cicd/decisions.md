@@ -108,3 +108,17 @@ présentation.
   SQLite » de l'administration, 61,4 Mo le 7 décembre 2026) ; l'image Docker publiée par la
   chaîne permet de redéployer sur une nouvelle VM en quelques minutes. Option à évaluer :
   passage au paiement à l'usage (ressources gratuites conservées, alerte budgétaire).
+
+## D12. Docker Dev : catalogue d'essai et publication de l'image sur `main` seulement
+
+- **Catalogue** : le vrai `catalog.db` contient des données privées du fournisseur IPTV.
+  Docker Dev utilise un catalogue d'essai reconstruit à partir du catalogue figé (DVC,
+  données publiques de TMDB) : les 300 films et 100 séries les plus votés. Il est indexé
+  par l'image elle-même, ce qui vérifie le modèle de l'image.
+- **Publication** : l'image est construite et testée sur toutes les branches, mais publiée
+  dans GHCR seulement depuis `main` (après fusion d'une PR dont toutes les vérifications
+  sont passées). Une seule construction par exécution : l'image publiée est celle qui a
+  passé les tests de fumée.
+- **Critères** : pas de données privées hors de la VM ; pas d'images de branches
+  abandonnées dans le registre ; « construire une fois, déployer partout ».
+

@@ -1,6 +1,6 @@
 # ③ GitHub Actions — intégration continue et build
 
-> Cours : cahier04 (cours 04). Étapes de la chaîne : 1, 3, 4 et 5. Statut : étapes 1 et 3 terminées.
+> Cours : cahier04 (cours 04). Étapes de la chaîne : 1, 3, 4 et 5. Statut : étapes 1, 3 et 4 terminées.
 
 ## Rôle dans la chaîne
 
@@ -27,7 +27,7 @@ hors de la production, et le résultat est visible dans la *pull request*.
 
 | Fichier | Rôle |
 |---|---|
-| [`.github/workflows/integration-continue.yml`](../../.github/workflows/integration-continue.yml) | Workflow d'intégration continue (étapes 1 et 3) |
+| [`.github/workflows/integration-continue.yml`](../../.github/workflows/integration-continue.yml) | Workflow d'intégration continue (étapes 1, 3 et 4) |
 | [`chaine/ci/resumer_tests.py`](../../chaine/ci/resumer_tests.py) | Ajoute au résumé de l'exécution un tableau des résultats de chaque suite |
 | [`updater.py`](../../updater.py) (`DEPLOYMENT_TESTS`) | Liste unique des modules de tests exigés avant un déploiement, utilisée par le workflow et par le déploiement de secours |
 
@@ -42,6 +42,7 @@ Le workflow *Intégration continue* :
 | `concurrency` | Annule l'exécution précédente de la même branche | Ne pas gaspiller de minutes sur un commit dépassé |
 | `permissions: contents: read` | Lecture seule | Principe du moindre privilège |
 | Tâche `Évaluation du modèle` | Après les tests Python : `dvc pull`, évaluation, historique MLflow, barrière de qualité, commentaire CML | Voir ci-dessous et [04-mlflow.md](04-mlflow.md) |
+| Tâche `Image et Docker Dev` | Après les trois autres : *build*, catalogue d'essai, conteneur éphémère, tests de fumée ; publication dans GHCR sur `main` | Voir [05-docker-dev.md](05-docker-dev.md) ; `packages: write` seulement dans cette tâche |
 
 La tâche *Évaluation du modèle* :
 

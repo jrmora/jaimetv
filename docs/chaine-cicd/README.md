@@ -157,7 +157,7 @@ flowchart TB
 | 1 | ②③ Protection de `main`, workflow de tests à chaque *push* | Terminée |
 | 2 | ① Jeu d'évaluation validé (24 requêtes, 314 titres pertinents), extrait du catalogue, *remote* DVC ; journalisation des requêtes en production | Terminée |
 | 3 | ④ Script d'évaluation, MLflow, référence, barrière de qualité, rapport CML | Terminée |
-| 4 | Build + ⑤ Docker Dev : image dans GHCR, conteneur éphémère, tests de fumée | À faire |
+| 4 | Build + ⑤ Docker Dev : image dans GHCR, conteneur éphémère, tests de fumée | Terminée |
 | 5 | ⑥ Docker Prod : déploiement sur Oracle avec approbation manuelle, vérification de santé, retour arrière | À faire |
 | 6 | ⑦ Evidently : rapport de dérive planifié, publication sur GitHub Pages | À faire |
 | 7 | Scénario de démonstration et présentation | À faire |
