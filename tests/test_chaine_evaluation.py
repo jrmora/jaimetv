@@ -6,6 +6,7 @@ from pathlib import Path
 
 import numpy as np
 
+from chaine.docker import catalogue_essai, tests_fumee
 from chaine.evaluation import evaluer, metriques
 from chaine.evaluation.catalogue_fige import CatalogueFige, calculer_vecteurs, charger, enregistrer, extraire
 from chaine.evaluation.recherche_mots_cles import RechercheMotsCles
@@ -121,6 +122,29 @@ class BarriereTests(unittest.TestCase):
         self.assertEqual([c[0] for c in controles if not c[3]], ["NDCG@10"])
         controles = evaluer.appliquer_barriere(resultats(0.70, bm25=0.72), reference)
         self.assertEqual([c[0] for c in controles if not c[3]], ["NDCG@10 supérieur à BM25"])
+
+
+class DockerDevTests(unittest.TestCase):
+    def test_test_catalog_gives_back_the_frozen_semantic_text(self):
+        titres = [titre("movies", 1, "Navidad en casa", "Navidad en casa Comedia Una comedia de navidad."),
+                  titre("series", 2, "Robo total", "Robo total Crimen Un robo perfecto.", ("Crimen",)),
+                  titre("movies", 3, "Sin géneros", "Sin géneros Una historia.", genres=(), votes=500)]
+        choisis = catalogue_essai.selectionner(titres, films=1, series=1)
+        self.assertEqual([t["tmdb_id"] for t in choisis], [3, 2])
+        with tempfile.TemporaryDirectory() as dossier:
+            store = catalogue_essai.construire(Path(dossier) / "catalog.db", choisis)
+            obtenus = store.semantic_titles()
+        for attendu in choisis:
+            obtenu = obtenus[(attendu["kind"], attendu["tmdb_id"])]
+            self.assertEqual({c: obtenu[c] for c in ("text", "genres", "providers", "year", "votes")},
+                             {c: attendu[c] for c in ("text", "genres", "providers", "year", "votes")})
+
+    def test_smoke_test_rejects_the_most_voted_fallback(self):
+        ia = '<strong>Entendí:</strong> x <p>Orden: por parecido con lo que pediste</p>'
+        self.assertTrue(tests_fumee.ia_semantique(ia))
+        degrade = '<strong>Entendí:</strong> x <p>Orden: más votados en TMDB</p><p>⚠ Falta descargar el modelo de IA.</p>'
+        self.assertFalse(tests_fumee.ia_semantique(degrade))
+        self.assertFalse(tests_fumee.ia_semantique('<div class="alert alert-warning">Error</div>'))
 
 
 if __name__ == "__main__":

@@ -1,9 +1,10 @@
-# ③ GitHub Actions — intégration continue (étapes 1 et 3 de la chaîne).
+# ③ GitHub Actions — intégration continue (étapes 1, 3 et 4 de la chaîne).
 # À chaque push, sur toutes les branches : tests Python (3.14 avec l'IA, 3.15 sans
 # ONNX Runtime) et tests JavaScript. Les mêmes modules Python que le déploiement de
 # secours (updater.DEPLOYMENT_TESTS). Puis évaluation du modèle : données DVC (①),
-# exécution journalisée dans MLflow (④) et barrière de qualité.
-# Voir docs/chaine-cicd/03-github-actions.md et 04-mlflow.md.
+# exécution journalisée dans MLflow (④) et barrière de qualité. Enfin build de l'image,
+# Docker Dev (⑤ : conteneur éphémère et tests de fumée) et, sur main, publication dans GHCR.
+# Voir docs/chaine-cicd/03-github-actions.md, 04-mlflow.md et 05-docker-dev.md.
 name: Intégration continue
 
 on:
@@ -163,3 +164,105 @@ jobs:
           REPO_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
           if [ -f rapport.md ]; then cml comment create rapport.md; fi
+
+  image-docker-dev:
+    name: Image et Docker Dev
+    needs: [tests-python, tests-javascript, evaluation-modele]
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    permissions:
+      contents: read
+      packages: write
+    env:
+      IMAGE_LOCALE: pickfilm:${{ github.sha }}
+      IMAGE_GHCR: ghcr.io/${{ github.repository }}
+      CONTENEUR: pickfilm-dev
+      PORT: "5090"
+      DOSSIER: /tmp/pickfilm-donnees-dev
+    steps:
+      - name: Récupérer le code
+        uses: actions/checkout@v7
+
+      - name: Installer Python 3.14
+        uses: actions/setup-python@v7
+        with:
+          python-version: "3.14"
+
+      - name: Récupérer le catalogue figé (DVC)
+        env:
+          AWS_ACCESS_KEY_ID: ${{ secrets.OCI_S3_ACCESS_KEY }}
+          AWS_SECRET_ACCESS_KEY: ${{ secrets.OCI_S3_SECRET }}
+          AWS_REQUEST_CHECKSUM_CALCULATION: when_required
+          AWS_RESPONSE_CHECKSUM_VALIDATION: when_required
+        run: |
+          python -m pip install "dvc[s3]>=3.67,<4"
+          dvc pull donnees/reference/catalogue.json.gz
+
+      - name: Préparer Docker Buildx
+        uses: docker/setup-buildx-action@v4
+
+      # Une seule construction : l'image testée ci-dessous est exactement celle publiée sur main.
+      - name: Construire l'image
+        uses: docker/build-push-action@v7
+        with:
+          context: .
+          load: true
+          push: false
+          tags: ${{ env.IMAGE_LOCALE }}
+          labels: |
+            org.opencontainers.image.source=${{ github.server_url }}/${{ github.repository }}
+            org.opencontainers.image.revision=${{ github.sha }}
+            org.opencontainers.image.title=PickFilm
+          cache-from: type=gha
+          cache-to: type=gha,mode=max
+
+      # Le catalogue d'essai est construit et indexé par l'image elle-même : le modèle de
+      # l'image est donc vérifié avant même le démarrage du serveur.
+      - name: Construire le catalogue d'essai
+        run: |
+          mkdir -p "$DOSSIER" && chmod 777 "$DOSSIER"
+          docker run --rm -v "$PWD/donnees/reference:/reference:ro" -v "$DOSSIER:/donnees" \
+            --entrypoint python "$IMAGE_LOCALE" -m chaine.docker.catalogue_essai
+
+      - name: Démarrer Docker Dev
+        run: |
+          docker run -d --name "$CONTENEUR" -p "127.0.0.1:$PORT:5050" -v "$DOSSIER:/donnees" "$IMAGE_LOCALE"
+          for _ in $(seq 1 60); do
+            etat=$(docker inspect -f '{{.State.Health.Status}}' "$CONTENEUR")
+            [ "$etat" = healthy ] && break
+            sleep 2
+          done
+          echo "État du conteneur : $etat"
+          [ "$etat" = healthy ] || { docker logs "$CONTENEUR"; exit 1; }
+
+      - name: Tests de fumée
+        run: python chaine/docker/tests_fumee.py --url "http://127.0.0.1:$PORT" --conteneur "$CONTENEUR" --image "$IMAGE_LOCALE"
+
+      - name: Arrêter Docker Dev
+        if: always()
+        run: docker rm -f "$CONTENEUR" || true
+
+      - name: Se connecter à GHCR
+        if: github.ref == 'refs/heads/main'
+        uses: docker/login-action@v4
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+
+      # Étiquettes : le SHA du commit (immuable, utilisé par le déploiement) et « main » (la dernière).
+      - name: Publier l'image dans GHCR
+        if: github.ref == 'refs/heads/main'
+        run: |
+          for etiquette in "${{ github.sha }}" main; do
+            docker tag "$IMAGE_LOCALE" "$IMAGE_GHCR:$etiquette"
+            docker push -q "$IMAGE_GHCR:$etiquette"
+          done
+          empreinte=$(docker inspect -f '{{index .RepoDigests 0}}' "$IMAGE_GHCR:${{ github.sha }}")
+          {
+            echo "## Image publiée"
+            echo
+            echo "\`$IMAGE_GHCR:${{ github.sha }}\` (aussi \`main\`)"
+            echo
+            echo "Empreinte : \`$empreinte\`"
+          } >> "$GITHUB_STEP_SUMMARY"
