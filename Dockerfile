@@ -36,6 +36,11 @@ RUN useradd --uid 10001 --no-create-home pickfilm \
     && chown pickfilm /donnees
 USER pickfilm
 
+# Commit de l'image, renvoyé par /health : le déploiement vérifie ainsi la version en service.
+# En dernier pour ne pas invalider le cache des couches précédentes à chaque commit.
+ARG PICKFILM_VERSION=locale
+ENV PICKFILM_VERSION=$PICKFILM_VERSION
+
 EXPOSE 5050
 VOLUME ["/donnees"]
 

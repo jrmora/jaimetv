@@ -158,7 +158,7 @@ flowchart TB
 | 2 | ① Jeu d'évaluation validé (24 requêtes, 314 titres pertinents), extrait du catalogue, *remote* DVC ; journalisation des requêtes en production | Terminée |
 | 3 | ④ Script d'évaluation, MLflow, référence, barrière de qualité, rapport CML | Terminée |
 | 4 | Build + ⑤ Docker Dev : image dans GHCR, conteneur éphémère, tests de fumée | Terminée |
-| 5 | ⑥ Docker Prod : déploiement sur Oracle avec approbation manuelle, vérification de santé, retour arrière | À faire |
+| 5 | ⑥ Docker Prod : déploiement sur Oracle avec approbation manuelle, vérification de santé, retour arrière | En cours |
 | 6 | ⑦ Evidently : rapport de dérive planifié, publication sur GitHub Pages | À faire |
 | 7 | Scénario de démonstration et présentation | À faire |
 

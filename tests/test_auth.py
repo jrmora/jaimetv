@@ -1,4 +1,5 @@
 import json
+import os
 import tempfile
 import time
 import unittest
@@ -58,6 +59,10 @@ class AuthTests(unittest.TestCase):
         self.assertEqual(response.status_code, 200)
         self.assertEqual(response.get_json(), {"status": "ok"})
         self.assertEqual(response.headers["Cache-Control"], "no-store")
+
+    def test_health_check_reports_the_image_version_when_known(self):
+        with patch.dict(os.environ, {"PICKFILM_VERSION": "0123abc"}):
+            self.assertEqual(self.client.get("/health").get_json(), {"status": "ok", "version": "0123abc"})
 
     def test_swagger_docs_and_openapi_are_available_after_login(self):
         self.login()

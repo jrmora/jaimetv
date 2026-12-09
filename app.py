@@ -508,8 +508,10 @@ def create_app(db_path=None):
 
     @app.get("/health")
     def health():
-        """Liveness probe for Docker and deployments: answers without login or database work."""
-        response = jsonify(status="ok")
+        """Liveness probe for Docker and deployments: answers without login or database work.
+        The image's commit lets a deployment check which version actually answers."""
+        version = os.environ.get("PICKFILM_VERSION")
+        response = jsonify(status="ok", **({"version": version} if version else {}))
         response.headers["Cache-Control"] = "no-store"
         return response
 

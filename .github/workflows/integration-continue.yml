@@ -209,6 +209,7 @@ jobs:
           load: true
           push: false
           tags: ${{ env.IMAGE_LOCALE }}
+          build-args: PICKFILM_VERSION=${{ github.sha }}
           labels: |
             org.opencontainers.image.source=${{ github.server_url }}/${{ github.repository }}
             org.opencontainers.image.revision=${{ github.sha }}
@@ -236,7 +237,7 @@ jobs:
           [ "$etat" = healthy ] || { docker logs "$CONTENEUR"; exit 1; }
 
       - name: Tests de fumée
-        run: python chaine/docker/tests_fumee.py --url "http://127.0.0.1:$PORT" --conteneur "$CONTENEUR" --image "$IMAGE_LOCALE"
+        run: python chaine/docker/tests_fumee.py --url "http://127.0.0.1:$PORT" --conteneur "$CONTENEUR" --image "$IMAGE_LOCALE" --version "${{ github.sha }}"
 
       - name: Arrêter Docker Dev
         if: always()
