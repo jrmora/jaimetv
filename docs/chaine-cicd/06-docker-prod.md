@@ -1,6 +1,6 @@
 # ⑥ Docker Prod — déploiement sur la VM Oracle
 
-> Cours : cahier03 (cours 05). Étapes de la chaîne : 0 (mesure) et 5. Statut : à faire.
+> Cours : cahier03 (cours 05). Étapes de la chaîne : 0 (mesure) et 5. Statut : en cours (premier déploiement à faire).
 
 ## Rôle dans la chaîne
 
@@ -67,15 +67,85 @@ le service actuel sur les mêmes requêtes.
 
 ## Fichiers
 
-À compléter à l'étape 5.
+| Fichier | Rôle |
+|---|---|
+| [`.github/workflows/deploiement-production.yml`](../../.github/workflows/deploiement-production.yml) | Workflow *Déploiement en production* : approbation, SSH vers la VM, vérification depuis Internet |
+| [`chaine/production/deployer.sh`](../../chaine/production/deployer.sh) | Script installé sur la VM : pull, sauvegarde du catalogue, bascule, santé, retour arrière, secours |
+| [`Dockerfile`](../../Dockerfile) (`PICKFILM_VERSION`) | Le commit de l'image, renvoyé par `/health` |
+
+## Déploiement
+
+```mermaid
+sequenceDiagram
+  participant CI as Intégration continue (main)
+  participant GA as Déploiement en production
+  actor J as Jaime
+  participant VM as VM Oracle (deployer.sh)
+  CI->>GA: réussite sur main (image :sha publiée)
+  GA-->>J: approbation demandée (environnement production)
+  J->>GA: approuve
+  GA->>VM: ssh « deployer <sha> » (clé limitée au script)
+  VM->>VM: docker pull, pendant que l'ancienne version sert encore
+  VM->>VM: arrêt de l'ancienne version, sauvegarde de catalog.db
+  VM->>VM: démarrage du conteneur, /health avec le bon SHA, 15 s sans redémarrage
+  alt santé correcte
+    VM-->>GA: RÉUSSI
+    GA->>VM: https://…/health à travers Caddy : version = sha
+  else échec
+    VM->>VM: retour à la version précédente (conteneur ou service systemd)
+    VM-->>GA: ÉCHEC (journaux du conteneur refusé)
+  end
+```
+
+| Élément | Choix | Raison |
+|---|---|---|
+| Déclencheur | Fin réussie de *Intégration continue* sur `main` (`workflow_run`) ; lancement manuel avec un SHA | Seule une image qui a passé tous les contrôles peut partir ; le lancement manuel sert au retour arrière vers une version précise |
+| Approbation | Environnement GitHub `production`, approbateur requis | Décision humaine avant la production (D4) |
+| Secrets | Clé SSH dans un secret **de l'environnement** `production` | Elle n'est remise au runner qu'après l'approbation |
+| Clé SSH | `command="…/deployer.sh",restrict` dans `authorized_keys` | Même volée, la clé ne lance que `deployer <sha>` ou `etat` : ni shell, ni redirection de ports (D13) |
+| Empreinte de la VM | Variable `PROD_SSH_HOTES_CONNUS`, `StrictHostKeyChecking=yes` | Pas de confiance aveugle à la première connexion |
+| Script de déploiement | Installé à la main sur la VM, hors dépôt | GitHub Actions ne peut pas le modifier, et un script qui se met à jour lui-même ne s'applique qu'à la fois suivante (voir *Difficultés*) |
+| Bascule | Arrêt puis démarrage (quelques secondes d'interruption) | Deux versions avec le modèle (≈ 400 Mio chacune) ne tiennent pas dans 1 Gio : pas de *blue/green* |
+| Données | Dossier `/home/ubuntu/catalogo-iptv` monté sur `/donnees` ; `config.local.json`, `tmdb.local.json`, `services.json` en lecture seule | Le conteneur et le service de secours utilisent le même catalogue |
+| Utilisateur | `--user 1001:1001` (celui de `ubuntu`) | Les fichiers privés restent en `0600` |
+| Redémarrage | `--restart unless-stopped`, service systemd désactivé | Après un redémarrage de la VM, le conteneur reprend le port 5050 |
+| Sauvegarde | `catalog.db` copié avant chaque bascule (API SQLite), 3 copies gardées | Retour arrière des données si une version abîme le catalogue |
+| Images gardées | La version en service et la précédente | Disque de la VM ; les autres restent dans GHCR |
 
 ## Comment l'exécuter
 
-À compléter à l'étape 5.
+Installation sur la VM (une fois) : voir [Installation](#installation-sur-la-vm).
+Ensuite, chaque fusion dans `main` déclenche le workflow ; l'approbation se donne dans
+l'onglet *Actions* (bouton *Review deployments*) ou dans la page de l'exécution.
+
+Retour arrière vers une version publiée : *Actions* → *Déploiement en production* →
+*Run workflow*, avec le SHA voulu. Retour au service systemd, sur la VM :
+
+```bash
+~/pickfilm-deploiement/deployer.sh secours
+```
+
+### Installation sur la VM
+
+1. Script : `mkdir -p ~/pickfilm-deploiement` puis copier `chaine/production/deployer.sh`
+   dans `~/pickfilm-deploiement/deployer.sh` (exécutable).
+2. Clé de déploiement (générée sur le poste, `ssh-keygen -t ed25519`) ajoutée à
+   `~/.ssh/authorized_keys` avec la restriction :
+   `command="/home/ubuntu/pickfilm-deploiement/deployer.sh",restrict ssh-ed25519 AAAA… pickfilm-deploiement`.
+3. GitHub, *Settings* → *Environments* → `production` : approbateur requis, secret
+   `PROD_SSH_CLE` (clé privée), variables `PROD_HOTE` et `PROD_SSH_HOTES_CONNUS`
+   (`<hôte> ssh-ed25519 …`, tiré de `/etc/ssh/ssh_host_ed25519_key.pub` sur la VM).
 
 ## Comment vérifier
 
-À compléter à l'étape 5.
+- `https://<hôte>/health` renvoie `{"status": "ok", "version": "<sha>"}` ; avec le service
+  systemd, la version est absente.
+- Sur la VM : `~/pickfilm-deploiement/deployer.sh etat` (version en service, cinq derniers
+  déploiements) ; `sudo docker ps` ; sauvegardes dans `~/pickfilm-deploiement/sauvegardes/`.
+- Essais sur le poste (8 décembre 2026), avec un faux service systemd et trois images
+  (deux correctes, une qui plante) : systemd → V1 → V2 réussis (≈ 19 s d'interruption) ;
+  V2 → V3 refusée en 3 s et V2 rétablie ; V2 → V2 sans bascule ; commandes SSH
+  `bash -i`, `secours` et `deployer 1234; rm -rf /` refusées ; `secours` relance systemd.
 
 ## Difficultés rencontrées et solutions
 
@@ -98,6 +168,13 @@ le service actuel sur les mêmes requêtes.
   exécuté par le nouveau `updater.py`, a réussi. Toute modification du mécanisme de
   déploiement doit donc rester compatible avec l'ancienne version pendant une mise à jour.
   L'image Docker supprime ce problème : le code qui déploie n'est plus dans l'application.
+
+- **Retour arrière lent face à une image qui plante** : avec `--restart unless-stopped`,
+  Docker relance en boucle le conteneur défectueux ; il n'apparaît jamais « arrêté » et le
+  script attendait tout le délai (3 min) avant de revenir en arrière. Il échoue désormais
+  dès le premier redémarrage (3 s dans l'essai).
+- **Le vrai catalogue ne quitte pas la VM** : les essais du script utilisent un catalogue
+  d'essai et une configuration d'authentification fictive.
 
 ## Lien avec le cours
 

@@ -49,10 +49,14 @@ def ia_semantique(corps):
     return page_ia(corps) and "Orden: por parecido con lo que pediste" in corps and "⚠" not in corps
 
 
-def tests(url):
+def tests(url, version=None):
     """(nom, chemin, paramètres, contrôle du corps, description du contrôle)"""
+    def sante(corps):
+        reponse = json.loads(corps)
+        return reponse.get("status") == "ok" and (version is None or reponse.get("version") == version)
+
     return [
-        ("Santé", "/health", {}, lambda corps: json.loads(corps) == {"status": "ok"}, "réponse {\"status\": \"ok\"}"),
+        ("Santé", "/health", {}, sante, "statut ok" + (f", version {version[:7]}" if version else "")),
         ("Catalogue des films", "/movies", {}, lambda corps: len(CARTE.findall(corps)) > 0, "au moins une fiche"),
         ("Page Pick film with AI", "/pick", {}, lambda corps: 'id="pick-prompt"' in corps, "champ de saisie présent"),
         ("IA : description libre", "/pick", {"q": "una película sobre viajes en el tiempo y el espacio"},
@@ -77,11 +81,12 @@ def main(arguments=None):
     analyseur.add_argument("--url", default="http://127.0.0.1:5090")
     analyseur.add_argument("--conteneur", default="pickfilm-dev")
     analyseur.add_argument("--image", default="", help="Nom de l'image, pour le rapport")
+    analyseur.add_argument("--version", help="Commit attendu dans la réponse de /health")
     options = analyseur.parse_args(arguments)
 
     lignes = []
     reussite = True
-    for nom, chemin, parametres, controle, attendu in tests(options.url):
+    for nom, chemin, parametres, controle, attendu in tests(options.url, options.version):
         statut, corps, duree = obtenir(options.url, chemin, **parametres)
         try:
             ok = statut == 200 and controle(corps)

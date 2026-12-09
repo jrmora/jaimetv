@@ -122,3 +122,16 @@ présentation.
 - **Critères** : pas de données privées hors de la VM ; pas d'images de branches
   abandonnées dans le registre ; « construire une fois, déployer partout ».
 
+## D13. Déploiement par SSH, avec une clé limitée au script de déploiement
+
+- **Options** : *push* par SSH depuis GitHub Actions ; *pull* par la VM (minuteur systemd
+  qui surveille une étiquette dans GHCR, modèle GitOps).
+- **Décision** : *push* par SSH. Les journaux du déploiement s'affichent dans GitHub
+  Actions et la chaîne reste lisible de bout en bout.
+- **Risques et mesures** : le port 22 est ouvert à Internet (les adresses des runners
+  changent) et une clé de la VM est dans GitHub. La clé est dédiée et limitée dans
+  `authorized_keys` (`command="…/deployer.sh",restrict`) : elle ne peut lancer que
+  `deployer <sha>` ou `etat`. Elle est un secret de l'environnement `production`, remis au
+  runner seulement après l'approbation. L'empreinte de la VM est fixée d'avance. Le script
+  est installé à la main sur la VM : le dépôt ne peut pas le modifier.
+

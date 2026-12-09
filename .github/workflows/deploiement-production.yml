@@ -1,0 +1,105 @@
+# ⑥ Docker Prod — déploiement en production (étape 5 de la chaîne).
+# Après une intégration continue réussie sur main (image publiée dans GHCR), demande
+# l'approbation manuelle (environnement « production »), puis déploie la même image sur la
+# VM Oracle par SSH. La clé SSH ne peut lancer que chaine/production/deployer.sh, installé
+# sur la VM : pull, sauvegarde du catalogue, bascule, vérification de santé, retour arrière.
+# Lancement manuel possible pour redéployer une version déjà publiée (retour arrière).
+# Voir docs/chaine-cicd/06-docker-prod.md.
+name: Déploiement en production
+
+on:
+  workflow_run:
+    workflows: ["Intégration continue"]
+    types: [completed]
+    branches: [main]
+  workflow_dispatch:
+    inputs:
+      version:
+        description: "SHA complet (40 caractères) d'un commit de main dont l'image est publiée"
+        required: true
+
+permissions:
+  contents: read
+
+# Jamais deux déploiements en même temps, et jamais d'annulation au milieu d'une bascule.
+concurrency:
+  group: production
+  cancel-in-progress: false
+
+defaults:
+  run:
+    shell: bash
+
+jobs:
+  deployer:
+    name: Déployer en production
+    if: >-
+      github.event_name == 'workflow_dispatch' ||
+      (github.event.workflow_run.conclusion == 'success' && github.event.workflow_run.event == 'push')
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    environment:
+      name: production
+      url: https://${{ vars.PROD_HOTE }}/
+    env:
+      VERSION: ${{ github.event.workflow_run.head_sha || inputs.version }}
+      IMAGE: ghcr.io/${{ github.repository }}
+      HOTE: ${{ vars.PROD_HOTE }}
+    steps:
+      - name: Vérifier la version demandée
+        run: |
+          [[ "$VERSION" =~ ^[0-9a-f]{40}$ ]] || { echo "Version invalide : $VERSION"; exit 1; }
+          docker manifest inspect "$IMAGE:$VERSION" > /dev/null \
+            || { echo "Image $IMAGE:$VERSION absente de GHCR"; exit 1; }
+          echo "Image à déployer : $IMAGE:$VERSION"
+
+      # Empreinte de la VM fixée d'avance (variable PROD_SSH_HOTES_CONNUS) : pas de confiance
+      # aveugle à la première connexion.
+      - name: Préparer la connexion SSH
+        env:
+          CLE: ${{ secrets.PROD_SSH_CLE }}
+          HOTES_CONNUS: ${{ vars.PROD_SSH_HOTES_CONNUS }}
+        run: |
+          install -m 700 -d ~/.ssh
+          printf '%s\n' "$CLE" > ~/.ssh/deploiement
+          chmod 600 ~/.ssh/deploiement
+          printf '%s\n' "$HOTES_CONNUS" > ~/.ssh/known_hosts
+
+      - name: Déployer sur la VM Oracle
+        run: |
+          ssh -i ~/.ssh/deploiement -o BatchMode=yes -o StrictHostKeyChecking=yes \
+              -o ConnectTimeout=20 -o ServerAliveInterval=30 \
+              "ubuntu@$HOTE" "deployer $VERSION" 2>&1 | tee deploiement.txt
+
+      # Depuis Internet, à travers Caddy : c'est bien la nouvelle image qui répond.
+      - name: Vérifier la production depuis Internet
+        run: |
+          for _ in $(seq 1 12); do
+            reponse=$(curl -fsS --max-time 10 "https://$HOTE/health" || true)
+            if [[ "$reponse" == *"\"$VERSION\""* ]]; then
+              echo "https://$HOTE/health : $reponse"
+              exit 0
+            fi
+            sleep 5
+          done
+          echo "La production ne répond pas avec la version $VERSION (dernière réponse : ${reponse:-aucune})"
+          exit 1
+
+      - name: Résumé
+        if: always()
+        run: |
+          {
+            echo "## Déploiement en production — \`${VERSION:0:7}\`"
+            echo
+            echo "Image \`$IMAGE:$VERSION\`"
+            echo
+            if [ -f deploiement.txt ]; then
+              echo '```'
+              cat deploiement.txt
+              echo '```'
+            fi
+          } >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Supprimer la clé SSH
+        if: always()
+        run: rm -f ~/.ssh/deploiement
