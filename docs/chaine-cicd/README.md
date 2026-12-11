@@ -159,7 +159,7 @@ flowchart TB
 | 3 | ④ Script d'évaluation, MLflow, référence, barrière de qualité, rapport CML | Terminée |
 | 4 | Build + ⑤ Docker Dev : image dans GHCR, conteneur éphémère, tests de fumée | Terminée |
 | 5 | ⑥ Docker Prod : déploiement sur Oracle avec approbation manuelle, vérification de santé, retour arrière | En cours |
-| 6 | ⑦ Evidently : rapport de dérive planifié, publication sur GitHub Pages | À faire |
+| 6 | ⑦ Evidently : rapport de dérive planifié, publication sur GitHub Pages | En cours |
 | 7 | Scénario de démonstration et présentation | À faire |
 
 Échéances : présentation de la chaîne CI/CD le 15 janvier 2027 ; présentation finale

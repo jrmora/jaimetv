@@ -135,3 +135,16 @@ présentation.
   runner seulement après l'approbation. L'empreinte de la VM est fixée d'avance. Le script
   est installé à la main sur la VM : le dépôt ne peut pas le modifier.
 
+## D14. Suivi : export par SSH en lecture seule, aucune requête brute publiée
+
+- **Options** : export par SSH avec une deuxième clé limitée ; envoi du journal par la VM
+  vers le stockage objet Oracle.
+- **Décision** : SSH, avec une clé limitée à `exporter_journal.sh` (lecture seule, base
+  ouverte en `mode=ro`), secret de l'environnement `suivi` (branche `main`, sans
+  approbation pour que le workflow planifié tourne seul).
+- **Critères** : aucune clé du stockage objet sur la VM (elles donnent accès à tout le seau,
+  DVC et MLflow compris) ; mécanisme déjà éprouvé au déploiement.
+- **Confidentialité** : le journal contient le texte des requêtes. Il n'est ni affiché, ni
+  conservé, ni publié comme artefact ; GitHub Pages ne reçoit que des caractéristiques et
+  des indicateurs agrégés.
+

@@ -1,6 +1,6 @@
 # ③ GitHub Actions — intégration continue et build
 
-> Cours : cahier04 (cours 04). Étapes de la chaîne : 1, 3, 4 et 5. Statut : étapes 1, 3 et 4 terminées, étape 5 en cours.
+> Cours : cahier04 (cours 04). Étapes de la chaîne : 1, 3, 4, 5 et 6. Statut : étapes 1, 3 et 4 terminées, étapes 5 et 6 en cours.
 
 ## Rôle dans la chaîne
 
@@ -29,6 +29,7 @@ hors de la production, et le résultat est visible dans la *pull request*.
 |---|---|
 | [`.github/workflows/integration-continue.yml`](../../.github/workflows/integration-continue.yml) | Workflow d'intégration continue (étapes 1, 3 et 4) |
 | [`.github/workflows/deploiement-production.yml`](../../.github/workflows/deploiement-production.yml) | Workflow de déploiement en production (étape 5, voir [06-docker-prod.md](06-docker-prod.md)) |
+| [`.github/workflows/suivi-production.yml`](../../.github/workflows/suivi-production.yml) | Workflow planifié de suivi de la production (étape 6, voir [07-evidently.md](07-evidently.md)) |
 | [`chaine/ci/resumer_tests.py`](../../chaine/ci/resumer_tests.py) | Ajoute au résumé de l'exécution un tableau des résultats de chaque suite |
 | [`updater.py`](../../updater.py) (`DEPLOYMENT_TESTS`) | Liste unique des modules de tests exigés avant un déploiement, utilisée par le workflow et par le déploiement de secours |
 
