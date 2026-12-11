@@ -1,0 +1,129 @@
+# ⑦ Evidently — suivi de la production (étape 6 de la chaîne).
+# Chaque jour : exporte le journal des requêtes de « Pick film with AI » de la VM Oracle (SSH,
+# clé limitée à chaine/production/exporter_journal.sh, lecture seule), le compare au jeu
+# d'évaluation (DVC) avec un rapport de dérive Evidently, et publie le rapport sur GitHub Pages.
+# Ouvre une issue si une dérive est détectée. Le journal brut n'est ni conservé ni publié.
+# Voir docs/chaine-cicd/07-evidently.md.
+name: Suivi de la production
+
+on:
+  schedule:
+    # Chaque jour à 11 h 17 UTC (6 h 17 à Montréal), hors des heures pleines de GitHub Actions.
+    - cron: "17 11 * * *"
+  workflow_dispatch:
+    inputs:
+      jours:
+        description: "Période analysée, en jours (1 à 365)"
+        default: "30"
+
+permissions:
+  contents: read
+
+concurrency:
+  group: suivi-production
+  cancel-in-progress: false
+
+defaults:
+  run:
+    shell: bash
+
+jobs:
+  rapport:
+    name: Rapport de dérive
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    environment: suivi
+    permissions:
+      contents: read
+      issues: write
+    env:
+      JOURS: ${{ inputs.jours || '30' }}
+      HOTE: ${{ vars.PROD_HOTE }}
+      PYTHONPATH: .
+    steps:
+      - name: Récupérer le code
+        uses: actions/checkout@v7
+
+      - name: Installer Python 3.14
+        uses: actions/setup-python@v7
+        with:
+          python-version: "3.14"
+          cache: pip
+          cache-dependency-path: |
+            requirements.txt
+            chaine/suivi/requirements.txt
+
+      - name: Installer Evidently
+        run: python -m pip install -r chaine/suivi/requirements.txt
+
+      - name: Récupérer la référence (DVC)
+        env:
+          AWS_ACCESS_KEY_ID: ${{ secrets.OCI_S3_ACCESS_KEY }}
+          AWS_SECRET_ACCESS_KEY: ${{ secrets.OCI_S3_SECRET }}
+          AWS_REQUEST_CHECKSUM_CALCULATION: when_required
+          AWS_RESPONSE_CHECKSUM_VALIDATION: when_required
+        run: dvc pull donnees/reference/catalogue.json.gz donnees/evaluation/requetes.json
+
+      - name: Préparer la connexion SSH
+        env:
+          CLE: ${{ secrets.PROD_SUIVI_CLE }}
+          HOTES_CONNUS: ${{ vars.PROD_SSH_HOTES_CONNUS }}
+        run: |
+          install -m 700 -d ~/.ssh
+          printf '%s\n' "$CLE" > ~/.ssh/suivi
+          chmod 600 ~/.ssh/suivi
+          printf '%s\n' "$HOTES_CONNUS" > ~/.ssh/known_hosts
+
+      # Le journal contient le texte des requêtes : il reste dans le dossier temporaire du runner,
+      # n'est jamais affiché et n'est pas publié comme artefact.
+      - name: Exporter le journal de production
+        run: |
+          ssh -i ~/.ssh/suivi -o BatchMode=yes -o StrictHostKeyChecking=yes -o ConnectTimeout=20 \
+              "ubuntu@$HOTE" "exporter $JOURS" > "$RUNNER_TEMP/journal.json"
+          python -c "import json, sys; d = json.load(open(sys.argv[1])); print(len(d['journal']), 'requêtes exportées')" \
+              "$RUNNER_TEMP/journal.json"
+
+      - name: Produire le rapport
+        id: rapport
+        run: python -m chaine.suivi.rapport --journal "$RUNNER_TEMP/journal.json" --site site --resume "$RUNNER_TEMP/resume.md"
+
+      - name: Effacer le journal et la clé
+        if: always()
+        run: rm -f "$RUNNER_TEMP/journal.json" ~/.ssh/suivi
+
+      - name: Préparer la publication
+        uses: actions/upload-pages-artifact@v5
+        with:
+          path: site
+
+      # Une seule issue ouverte à la fois : les dérives suivantes y sont ajoutées en commentaire.
+      - name: Signaler la dérive
+        if: steps.rapport.outputs.alerte == 'oui'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TITRE: "Dérive détectée en production"
+        run: |
+          echo "::warning title=Dérive détectée::Voir le rapport sur GitHub Pages"
+          printf '\n[Exécution](%s/%s/actions/runs/%s)\n' "$GITHUB_SERVER_URL" "$GITHUB_REPOSITORY" "$GITHUB_RUN_ID" >> "$RUNNER_TEMP/resume.md"
+          numero=$(gh issue list --state open --search "in:title \"$TITRE\"" --json number --jq '.[0].number // empty')
+          if [ -n "$numero" ]; then
+            gh issue comment "$numero" --body-file "$RUNNER_TEMP/resume.md"
+          else
+            gh issue create --title "$TITRE" --body-file "$RUNNER_TEMP/resume.md"
+          fi
+
+  publier:
+    name: Publier sur GitHub Pages
+    needs: rapport
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    permissions:
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.deploiement.outputs.page_url }}
+    steps:
+      - name: Déployer le site
+        id: deploiement
+        uses: actions/deploy-pages@v5
