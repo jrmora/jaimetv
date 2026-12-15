@@ -37,11 +37,11 @@ validé (①).
 | MRR | Moyenne de 1 / rang du premier titre pertinent | L'utilisateur trouve-t-il vite une bonne suggestion ? |
 | Rappel@20 | Part des titres pertinents retrouvés dans les 20 premiers | Suivi seulement (pas de seuil) |
 | Couverture jugée@10 | Part des 10 premiers titres présentés à l'expert | Un titre non jugé compte comme non pertinent : si la couverture baisse, il faut compléter les jugements |
-| Compréhension | Part des 14 requêtes structurées dont les filtres déduits (type, genres, années, durée, plateformes…) sont exactement ceux attendus | Le recommandeur ne vaut rien s'il comprend mal la demande |
+| Compréhension | Part des 16 requêtes structurées dont les filtres déduits (type, genres, années, durée, plateformes…) sont exactement ceux attendus | Le recommandeur ne vaut rien s'il comprend mal la demande |
 | Respect des filtres | Part des résultats des requêtes structurées qui respectent leurs filtres | Aucune suggestion hors des critères demandés |
 | Latence (moyenne, p95), mémoire maximale, durée du calcul des vecteurs | Mesurées pendant l'évaluation | Contrainte de la VM de 1 Gio |
 
-Les 26 requêtes sémantiques sont aussi classées par BM25, une recherche par mots-clés
+Les 27 requêtes sémantiques sont aussi classées par BM25, une recherche par mots-clés
 sur les mêmes titres et avec les mêmes filtres : c'est la référence minimale (*baseline*)
 que le modèle doit dépasser.
 
@@ -145,6 +145,19 @@ retenus parce que la mesure ne les justifiait pas : un bonus de classement pour 
 étiquetés par TMDB (aucune métrique ne change) ; et `t10` garde la requête telle qu'elle a été
 tapée, sans accents, car les accents changent le classement (Green Book 7ᵉ avec
 « segregación… Estados Unidos », 19ᵉ sans) : piste d'amélioration mesurable.
+
+Le 15 décembre, une requête longue (« Películas basadas en hechos reales sobre personas que
+lucharon contra injusticias sociales o políticas, ambientadas antes de 1980, que no sean
+documentales ni películas bélicas ») renvoyait **uniquement** des films de guerre : « ni
+películas bélicas » était compris comme une demande. Corrections : « ni » après une négation
+exclut aussi (requête de régression `s16`, « Comedias sin terror ni drama ») ; thème
+« hechos reales » (mots-clés TMDB *based on true story*, *biography*) ; « ambientada antes
+de 1980 » désigne l'époque de l'histoire (mots-clés TMDB `1960s`, `19th century`) et non la
+date de sortie. Résultat : 94 films au lieu de 3. `d09` (7 pertinents sur 21) : NDCG@10 0,42,
+contre 0,14 pour BM25. Le classement reste perfectible (des histoires vraies sans lutte
+contre l'injustice passent devant) ; la requête sert désormais à mesurer ces progrès.
+Le NDCG@10 moyen baisse (0,726 → 0,714) parce qu'une requête difficile s'ajoute ; sans
+elle, les 26 autres requêtes donnent exactement la même valeur qu'avant.
 
 C'est la boucle complète de la chaîne : la production révèle un défaut, le défaut devient un
 cas d'évaluation versionné, la correction est mesurée avant d'être déployée.

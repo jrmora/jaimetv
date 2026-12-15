@@ -63,7 +63,7 @@ flowchart LR
     E -->|dérive| G[Issue GitHub]
 ```
 
-**Référence** : les 40 requêtes du jeu d'évaluation (26 sémantiques, 14 structurées),
+**Référence** : les 43 requêtes du jeu d'évaluation (27 sémantiques, 16 structurées),
 analysées avec le code actuel et aiguillées comme dans `/pick` (IA ou recherche par titre).
 C'est sur elles que le modèle a été validé (④). **Production** : les requêtes des
 30 derniers jours (premières pages seulement).

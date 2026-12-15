@@ -108,6 +108,27 @@ class PromptFiltersTests(unittest.TestCase):
         self.assertFalse(result.matches("movies", ["Romance"], keywords=["interracial marriage"]))
         self.assertEqual(self.parse("una película de carreras de caballos").themes, [])
 
+    def test_ni_after_a_negation_excludes_too(self):
+        result = self.parse("comedias sin terror ni drama")
+        self.assertEqual((result.genres, result.excluded_genres), (["comedia"], ["terror", "drama"]))
+        result = self.parse("Películas basadas en hechos reales, antes de 1980, que no sean documentales ni películas bélicas.")
+        self.assertEqual((result.kinds, result.genres, result.excluded_genres, result.themes, result.year_max),
+                         (("movies",), [], ["documental", "bélica"], ["hechos reales"], 1979))
+        self.assertTrue(result.matches("movies", ["Drama"], year=1965, keywords=["based on true story"]))
+        self.assertFalse(result.matches("movies", ["Drama", "Bélica"], year=1965, keywords=["biography"]))
+
+    def test_set_in_a_period_uses_tmdb_era_keywords_besides_the_release_year(self):
+        result = self.parse("Películas ambientadas antes de 1980")
+        self.assertTrue(result.setting)
+        self.assertIn("Época: 1979 o anterior", result.describe())
+        self.assertTrue(result.matches("movies", ["Drama"], year=2018, keywords=["1960s"]))
+        self.assertTrue(result.matches("movies", ["Drama"], year=2006, keywords=["19th century"]))
+        self.assertTrue(result.matches("movies", ["Drama"], year=1975))
+        self.assertFalse(result.matches("movies", ["Drama"], year=2018, keywords=["1990s"]))
+        released = self.parse("Películas estrenadas antes de 1980")
+        self.assertFalse(released.setting)
+        self.assertFalse(released.matches("movies", ["Drama"], year=2018, keywords=["1960s"]))
+
     def test_similar_titles_share_a_genre_across_kinds(self):
         self.assertTrue(shares_genre("movies", ["Ciencia ficción"], "series", ["Sci-Fi & Fantasy"]))
         self.assertFalse(shares_genre("movies", ["Comedia"], "series", ["Crimen", "Drama"]))

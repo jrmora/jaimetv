@@ -31,7 +31,7 @@ fichiers `.dvc` (empreinte et taille), et le contenu est stocké dans un dépôt
 | Fichier | Contenu | Produit par |
 |---|---|---|
 | `donnees/reference/catalogue.json.gz` | Extrait du catalogue : 8 963 titres, uniquement des données publiques TMDB ; identifiants du fournisseur remplacés par `<type>-<id TMDB>` ; empreinte SHA-256 vérifiée au chargement | `python -m chaine.evaluation.extraire_catalogue --db catalog.db` |
-| `donnees/evaluation/requetes.json` | 14 requêtes structurées avec l'interprétation attendue, 26 requêtes sémantiques (8 descriptions, 8 « parecido a », 10 thèmes) ; `t09`, `s13`, `t10` et `s14` ajoutées le 14 décembre 2026 (voir [04-mlflow.md](04-mlflow.md)) | Rédigé et relu à la main |
+| `donnees/evaluation/requetes.json` | 16 requêtes structurées avec l'interprétation attendue, 27 requêtes sémantiques (9 descriptions, 8 « parecido a », 10 thèmes) ; `t09`, `s13`, `t10`, `s14` ajoutées le 14 décembre 2026, `d09`, `s15`, `s16` le 15 (voir [04-mlflow.md](04-mlflow.md)) | Rédigé et relu à la main |
 | `donnees/evaluation/jugements.json` | Titres pertinents de chaque requête sémantique, choisis par l'expert du domaine | Page d'annotation |
 
 Les vecteurs ne sont pas versionnés : l'évaluation les recalcule avec le modèle de l'image

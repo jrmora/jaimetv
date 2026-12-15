@@ -34,7 +34,7 @@ EXPERIENCE = "pickfilm-recommandeur"
 REFERENCE = Path(__file__).with_name("reference.json")
 SUIVI_LOCAL = f"sqlite:///{DONNEES / 'mlflow' / 'mlflow.db'}"
 CHAMPS_ATTENDUS = ("kinds", "genres", "excluded_genres", "themes", "providers", "year_min", "year_max",
-                   "runtime_min", "runtime_max", "unseen", "kids")
+                   "runtime_min", "runtime_max", "unseen", "kids", "setting")
 NOMS = {"ndcg_10": "NDCG@10", "precision_10": "Précision@10", "mrr": "MRR", "rappel_20": "Rappel@20",
         "couverture_jugee_10": "Couverture jugée@10", "comprehension": "Compréhension (structurées)",
         "respect_filtres": "Respect des filtres (structurées)"}
