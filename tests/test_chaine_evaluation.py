@@ -123,6 +123,19 @@ class BarriereTests(unittest.TestCase):
         controles = evaluer.appliquer_barriere(resultats(0.70, bm25=0.72), reference)
         self.assertEqual([c[0] for c in controles if not c[3]], ["NDCG@10 supérieur à BM25"])
 
+    def test_gate_ignores_queries_added_since_the_reference(self):
+        def ligne(identifiant, ndcg):
+            return {"id": identifiant, "modele": {"ndcg_10": ndcg}, "mots_cles": {"ndcg_10": 0.1}}
+
+        details = {"semantiques": [ligne("d01", 0.8), ligne("d02", 0.6), ligne("d09", 0.0)],
+                   "structurees": [{"id": "s01", "ecarts": {}, "respect": 1.0}, {"id": "s02", "ecarts": {"kinds": 1}, "respect": 0.5}]}
+        reference = {"requetes": {"semantiques": ["d01", "d02"], "structurees": ["s01"]}}
+        communs, nouvelles = evaluer.comparables(details, reference)
+        self.assertAlmostEqual(communs["modele"]["ndcg_10"], 0.7)
+        self.assertEqual(communs["structurees"], {"comprehension": 1.0, "respect_filtres": 1.0})
+        self.assertEqual(nouvelles, ["d09", "s02"])
+        self.assertEqual(evaluer.comparables(details, {})[1], [])
+
 
 class DockerDevTests(unittest.TestCase):
     def test_test_catalog_gives_back_the_frozen_semantic_text(self):
