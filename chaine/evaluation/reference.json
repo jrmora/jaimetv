@@ -1,10 +1,10 @@
 {
-  "description": "Valeurs de la dernière version acceptée, mesurées dans GitHub Actions (x86_64, modèle onnx/model_quint8_avx2.onnx) : exécution MLflow 49e92032b8cb442aa6b9ec7e0a06277a, commit 015e295, 15 décembre 2026 (thème « racismo », requêtes t10 et s14).",
+  "description": "Valeurs de la dernière version acceptée, mesurées dans GitHub Actions (x86_64, modèle onnx/model_quint8_avx2.onnx) : exécution MLflow 0a9204493eee424ca49ac88565456c16, commit c9f9457, 15 décembre 2026 (« ni », thème « hechos reales », époque ; requêtes d09, s15, s16). Baisse due à l'ajout de d09, requête difficile ; les autres requêtes sont inchangées.",
   "tolerance": 0.02,
   "metriques": {
-    "ndcg_10": 0.7082,
-    "precision_10": 0.6269,
-    "mrr": 0.9134,
+    "ndcg_10": 0.7007,
+    "precision_10": 0.6222,
+    "mrr": 0.8919,
     "comprehension": 1.0,
     "respect_filtres": 1.0
   },
