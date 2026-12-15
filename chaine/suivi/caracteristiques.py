@@ -14,7 +14,7 @@ from prompt_filters import KINDS, parse_prompt
 from recommender import looks_like_title
 
 NUMERIQUES = ("longueur", "mots", "genres", "themes", "plateformes")
-CATEGORIELLES = ("mode", "intention", "types", "periode", "duree", "non_vu")
+CATEGORIELLES = ("mode", "intention", "types", "periode", "duree", "non_vu", "enfants")
 TYPES = {("movies",): "films", ("series",): "séries", tuple(sorted(KINDS)): "films et séries"}
 
 
@@ -25,7 +25,7 @@ def filtres_comme_journal(filtres):
         "themes": filtres.themes, "providers": filtres.providers, "unknown_providers": filtres.unknown_providers,
         "year_min": filtres.year_min, "year_max": filtres.year_max, "runtime_min": filtres.runtime_min,
         "runtime_max": filtres.runtime_max, "reference": filtres.reference, "unseen": filtres.unseen,
-        "free_text": filtres.free_text,
+        "kids": filtres.kids, "free_text": filtres.free_text,
     }
 
 
@@ -57,6 +57,7 @@ def caracteristiques(requete, mode, filtres):
         "periode": oui_non(filtres.get("year_min") is not None or filtres.get("year_max") is not None),
         "duree": oui_non(filtres.get("runtime_min") is not None or filtres.get("runtime_max") is not None),
         "non_vu": oui_non(filtres.get("unseen")),
+        "enfants": oui_non(filtres.get("kids")),
     }
 
 

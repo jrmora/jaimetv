@@ -49,6 +49,10 @@ class Gestionnaire(BaseHTTPRequestHandler):
         except ValueError:
             self.repondre(400, b"", "text/plain")
             return
+        # La page peut ne contenir que quelques requêtes : les jugements des autres sont conservés.
+        if JUGEMENTS.exists():
+            precedent = json.loads(JUGEMENTS.read_text(encoding="utf-8"))
+            contenu["jugements"] = {**precedent.get("jugements", {}), **contenu["jugements"]}
         # Écriture atomique : un arrêt brutal ne laisse jamais un fichier à moitié écrit.
         descripteur, temporaire = tempfile.mkstemp(dir=DOSSIER, suffix=".json")
         with os.fdopen(descripteur, "w", encoding="utf-8") as fichier:
