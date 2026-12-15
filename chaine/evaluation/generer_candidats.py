@@ -9,6 +9,7 @@ Usage : python -m chaine.evaluation.generer_candidats [--sans-tmdb]
 """
 
 import argparse
+import dataclasses
 import json
 import random
 import re
@@ -62,6 +63,7 @@ def meilleurs(scores, masque, nombre):
 def main(arguments=None):
     analyseur = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     analyseur.add_argument("--sans-tmdb", action="store_true", help="Ne pas interroger TMDB (recommandations)")
+    analyseur.add_argument("--requetes", help="Identifiants séparés par des virgules (par défaut : toutes)")
     options = analyseur.parse_args(arguments)
 
     extrait = charger()
@@ -78,7 +80,12 @@ def main(arguments=None):
         client = TMDBClient()
 
     sortie = []
+    choisies = set(options.requetes.split(",")) if options.requetes else None
+    chemin_jugements = DOSSIER / "jugements.json"
+    juges = json.loads(chemin_jugements.read_text(encoding="utf-8"))["jugements"] if chemin_jugements.exists() else {}
     for requete in requetes["semantiques"]:
+        if choisies is not None and requete["id"] not in choisies:
+            continue
         reponse = recommandeur.recommend(requete["requete"], 1)
         filtres = reponse["filters"]
         sources = {"modele": [catalogue.positions[(item["kind"], item["tmdb_id"])] for item in reponse["items"]]}
@@ -93,6 +100,11 @@ def main(arguments=None):
                 sources["tmdb"] = [catalogue.positions[(reference["kind"], identifiant)] for identifiant in identifiants
                                    if (reference["kind"], identifiant) in catalogue.positions
                                    and masque[catalogue.positions[(reference["kind"], identifiant)]]]
+        elif filtres.kids:
+            # Source indépendante du filtre « para niños » : BM25 sur la requête entière, sans ce filtre,
+            # pour que l'expert voie aussi les titres que le filtre écarterait.
+            large = filtres_de_base(catalogue, dataclasses.replace(filtres, kids=False))
+            sources["mots_cles"] = meilleurs(recherche.scores(requete["requete"]), large, 12)
         else:
             sources["mots_cles"] = meilleurs(recherche.scores(filtres.query or requete["requete"]), masque, 12)
 
@@ -101,6 +113,12 @@ def main(arguments=None):
             for position in positions[:PAR_SOURCE[source]]:
                 reunis.setdefault(position, []).append(source)
         positions = list(reunis)[:MAXIMUM]
+        # Les candidats déjà présentés à l'expert restent dans la page : ses décisions sont conservées.
+        for kind, tmdb_id in juges.get(requete["id"], {}).get("candidats", []):
+            position = catalogue.positions.get((kind, tmdb_id))
+            if position is not None and position not in positions:
+                positions.append(position)
+                reunis[position] = ["deja_juge"]
         random.Random(requete["id"]).shuffle(positions)
         sortie.append({**requete, "compris": reponse["understood"], "candidats": [{
             "kind": catalogue.titles[position]["kind"], "tmdb_id": catalogue.titles[position]["tmdb_id"],

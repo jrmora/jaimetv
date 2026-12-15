@@ -37,11 +37,11 @@ validé (①).
 | MRR | Moyenne de 1 / rang du premier titre pertinent | L'utilisateur trouve-t-il vite une bonne suggestion ? |
 | Rappel@20 | Part des titres pertinents retrouvés dans les 20 premiers | Suivi seulement (pas de seuil) |
 | Couverture jugée@10 | Part des 10 premiers titres présentés à l'expert | Un titre non jugé compte comme non pertinent : si la couverture baisse, il faut compléter les jugements |
-| Compréhension | Part des 12 requêtes structurées dont les filtres déduits (type, genres, années, durée, plateformes…) sont exactement ceux attendus | Le recommandeur ne vaut rien s'il comprend mal la demande |
+| Compréhension | Part des 13 requêtes structurées dont les filtres déduits (type, genres, années, durée, plateformes…) sont exactement ceux attendus | Le recommandeur ne vaut rien s'il comprend mal la demande |
 | Respect des filtres | Part des résultats des requêtes structurées qui respectent leurs filtres | Aucune suggestion hors des critères demandés |
 | Latence (moyenne, p95), mémoire maximale, durée du calcul des vecteurs | Mesurées pendant l'évaluation | Contrainte de la VM de 1 Gio |
 
-Les 24 requêtes sémantiques sont aussi classées par BM25, une recherche par mots-clés
+Les 25 requêtes sémantiques sont aussi classées par BM25, une recherche par mots-clés
 sur les mêmes titres et avec les mêmes filtres : c'est la référence minimale (*baseline*)
 que le modèle doit dépasser.
 
@@ -112,7 +112,34 @@ chaine/mlflow/interface.sh                                                # hist
 - Durée de la tâche : 7 minutes à la première exécution (installation, modèle, vecteurs),
   moins ensuite grâce aux caches.
 
+## Exemple : une erreur vue en production corrige le jeu d'évaluation
+
+Le 14 décembre 2026, en production, « Documentales para ver con niños » proposait « Juicio al
+diablo » ou « Evil Lives Here: My Child The Killer ». Cause : « para niños » n'était pas compris
+comme une contrainte ; ces mots servaient au tri par ressemblance, et le modèle rapprochait
+« niños » de *child*. Il n'y avait rien à réentraîner : TMDB ne donne pas d'âge recommandé.
+
+1. **Correctif** : filtre « Para niños » dans `prompt_filters.py` (genre Familia, Animación ou
+   Kids, ou documentaire nature et animaux ; jamais de genre ni de mot-clé adulte).
+2. **Jeu d'évaluation** (DVC) : requêtes `t09` et `s13` ajoutées ; candidats réunis aussi
+   *sans* le filtre (BM25 sur la requête entière) pour que l'expert voie les titres écartés ;
+   21 candidats jugés, 10 pertinents. `t07` (« Películas de navidad para niños ») rejugée :
+   12 de ses 13 titres pertinents passent le filtre.
+3. **Mesure** (poste, ARM) : `t09` NDCG@10 0,927 ; NDCG@10 global 0,709 → 0,717 ; compréhension
+   et respect des filtres 1,000. La barrière de la PR vérifie la même chose sur x86, puis la
+   référence est mise à jour avec ces valeurs.
+4. **Suivi** (⑦) : le journal enregistre le filtre (`kids`) et Evidently suit la part des
+   requêtes « pour enfants ».
+
+C'est la boucle complète de la chaîne : la production révèle un défaut, le défaut devient un
+cas d'évaluation versionné, la correction est mesurée avant d'être déployée.
+
 ## Difficultés rencontrées et solutions
+
+- **Annoter quelques requêtes sans perdre les autres** : la page d'annotation réécrivait
+  `jugements.json` avec ses seules requêtes. `generer_candidats --requetes t07,t09` produit une
+  page partielle (les candidats déjà jugés y restent, avec leurs décisions) et le serveur
+  d'annotation fusionne désormais avec les jugements existants.
 
 - **Pas de serveur MLflow permanent** : la VM n'a pas la mémoire nécessaire et DagsHub
   n'accepte plus d'inscriptions (voir [decisions.md](decisions.md), D3). L'historique est

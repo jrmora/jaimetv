@@ -698,7 +698,7 @@ def create_app(db_path=None):
                     "themes": filters.themes, "providers": filters.providers, "unknown_providers": filters.unknown_providers,
                     "year_min": filters.year_min, "year_max": filters.year_max, "runtime_min": filters.runtime_min,
                     "runtime_max": filters.runtime_max, "reference": filters.reference, "unseen": filters.unseen,
-                    "free_text": filters.free_text, "notes": len(found["notes"]),
+                    "kids": filters.kids, "free_text": filters.free_text, "notes": len(found["notes"]),
                 })
                 result = {"items": pick_cards(found["items"]), "total": found["total"],
                           "page": found["page"], "pages": found["pages"]}

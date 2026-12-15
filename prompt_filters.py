@@ -61,6 +61,16 @@ THEMES = {
                         re.compile(r"superhero"), re.compile(r"\bsuperheroe|\bsuperheroina")),
     N_("dinosaurios"): (("dinosaurio", "dinosaurios"), re.compile(r"dinosaur"), re.compile(r"\bdinosaurio")),
 }
+# "Para niños": TMDB gives no age rating, so a title is suitable for children when it has a children's genre,
+# or is a nature or animal documentary, and has no adult genre or adult TMDB keyword (English).
+KIDS_GENRES = {"familia", "animación", "kids"}
+ADULT_GENRES = {"terror", "crimen", "suspense", "bélica", "war & politics"}
+NATURE_KEYWORDS = re.compile(r"\b(?:animals?|nature|wildlife|ocean|planet earth|dinosaurs?|space|insects?|birds?|"
+                             r"jungle|forest|zoo)\b")
+ADULT_KEYWORDS = re.compile(r"murder|killer|abuse|rape|sexual|\bsex\b|drug|violence|\bcult\b|prison|terroris|suicide|"
+                            r"crime|genocide|\bdeath\b|cannibal|porn|nudity|gore|massacre|kidnap|torture|horror")
+KIDS_TERMS = (r"\b(?:(?:para|con)\s+(?:ver\s+con\s+)?(?:los\s+|mis\s+|nuestros\s+|unos\s+)?"
+              r"(?:ninos|ninas|nino|nina|peques|pequenos|chicos|hijos|criaturas)|infantil(?:es)?|para\s+todas\s+las\s+edades)\b")
 DECADES = {"veinte": 1920, "treinta": 1930, "cuarenta": 1940, "cincuenta": 1950, "sesenta": 1960,
            "setenta": 1970, "ochenta": 1980, "noventa": 1990}
 DURATIONS = {"una hora y media": 90, "hora y media": 90, "una hora": 60, "1 hora": 60, "dos horas": 120, "2 horas": 120}
@@ -94,6 +104,7 @@ class PromptFilters:
     runtime_max: int | None = None
     reference: str | None = None
     unseen: bool = False
+    kids: bool = False
     query: str = ""
     free_text: bool = False
     notes: list = field(default_factory=list)
@@ -106,6 +117,8 @@ class PromptFilters:
         if any(not has_theme(theme, keywords, text) for theme in self.themes):
             return False
         names = {name.casefold() for name in genres}
+        if self.kids and not suitable_for_kids(names, keywords):
+            return False
         for concept in self.genres:
             if not has_genre(concept, kind, names, keywords) and checkable(concept, kind):
                 return False
@@ -155,6 +168,8 @@ class PromptFilters:
             parts.append(_("Duración: hasta {high} min", high=self.runtime_max))
         if self.reference:
             parts.append(_("Parecido a: {reference}", reference=self.reference))
+        if self.kids:
+            parts.append(_("Para niños"))
         if self.unseen:
             parts.append(_("Solo no vistas"))
         if self.free_text:
@@ -177,6 +192,14 @@ def has_theme(theme, keywords, text):
     __, keyword_pattern, text_pattern = THEMES[theme]
     return bool(text_pattern.search(text)) or any(
         keyword_pattern.search(word.casefold()) for word in keywords if isinstance(word, str))
+
+
+def suitable_for_kids(names, keywords=()):
+    """`names`: casefolded TMDB genres of the title; `keywords`: its TMDB keywords."""
+    words = [word.casefold() for word in keywords if isinstance(word, str)]
+    if names & ADULT_GENRES or any(ADULT_KEYWORDS.search(word) for word in words):
+        return False
+    return bool(names & KIDS_GENRES) or ("documental" in names and any(NATURE_KEYWORDS.search(word) for word in words))
 
 
 def checkable(concept, kind):
@@ -256,6 +279,10 @@ def parse_prompt(prompt, platforms=()):
 
     for match in matches(r"\bque no (?:he|hemos|haya|hayamos|hayas) visto\b|\bno vistas?\b|\bsin ver\b"):
         result.unseen = True
+        consume(match)
+
+    for match in matches(KIDS_TERMS):
+        result.kids = True
         consume(match)
 
     aliases = dict(PLATFORM_ALIASES)

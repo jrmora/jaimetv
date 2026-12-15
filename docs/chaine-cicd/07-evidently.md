@@ -63,7 +63,7 @@ flowchart LR
     E -->|dérive| G[Issue GitHub]
 ```
 
-**Référence** : les 36 requêtes du jeu d'évaluation (24 sémantiques, 12 structurées),
+**Référence** : les 38 requêtes du jeu d'évaluation (25 sémantiques, 13 structurées),
 analysées avec le code actuel et aiguillées comme dans `/pick` (IA ou recherche par titre).
 C'est sur elles que le modèle a été validé (④). **Production** : les requêtes des
 30 derniers jours (premières pages seulement).
@@ -75,7 +75,7 @@ C'est sur elles que le modèle a été validé (④). **Production** : les requ�
 | `intention` | catégorie | « parecido a », description libre, filtres seulement, recherche par titre |
 | `types` | catégorie | Films, séries, les deux |
 | `genres`, `themes`, `plateformes` | numérique | Nombre de genres (inclus ou exclus), de thèmes, de plateformes compris |
-| `periode`, `duree`, `non_vu` | catégorie | Années, durée, « no visto » demandés |
+| `periode`, `duree`, `non_vu`, `enfants` | catégorie | Années, durée, « no visto », « para niños » demandés |
 
 Un contrat vérifié par un test garantit que les filtres de la référence ont exactement la
 forme de ceux que `/pick` enregistre.

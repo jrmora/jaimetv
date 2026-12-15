@@ -60,7 +60,7 @@ PROMPT_EXAMPLES = [
 def looks_like_title(prompt, filters):
     """A short name with nothing the AI understands (Matrix, Tom Hanks) goes to the classic search."""
     if (filters.kinds != KINDS or filters.genres or filters.excluded_genres or filters.providers
-            or filters.unknown_providers or filters.reference or filters.unseen or filters.notes
+            or filters.unknown_providers or filters.reference or filters.unseen or filters.kids or filters.notes
             or any(value is not None for value in (filters.year_min, filters.year_max,
                                                     filters.runtime_min, filters.runtime_max))):
         return False

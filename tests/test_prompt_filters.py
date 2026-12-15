@@ -87,6 +87,19 @@ class PromptFiltersTests(unittest.TestCase):
         self.assertFalse(result.matches("movies", ["Comedia"], keywords=["holiday"], text="unas vacaciones de risa"))
         self.assertEqual(self.parse("series de vampiros").themes, ["vampiros"])
 
+    def test_for_kids_needs_a_childrens_genre_or_a_nature_documentary_and_nothing_adult(self):
+        result = self.parse("Documentales para ver con niños")
+        self.assertEqual((result.genres, result.kids, result.free_text), (["documental"], True, False))
+        self.assertIn("Para niños", result.describe())
+        self.assertTrue(result.matches("movies", ["Documental"], keywords=["wildlife", "elephant"]))
+        self.assertTrue(result.matches("series", ["Documental", "Animación"]))
+        self.assertFalse(result.matches("movies", ["Documental"], keywords=["politics"]))
+        self.assertFalse(result.matches("movies", ["Documental", "Crimen"], keywords=["nature"]))
+        self.assertFalse(result.matches("series", ["Documental", "Familia"], keywords=["serial killer"]))
+        for prompt in ("algo para ver con los peques", "una serie infantil", "comedias para mis hijos"):
+            self.assertTrue(self.parse(prompt).kids, prompt)
+        self.assertFalse(self.parse("Una película sobre niños perdidos").kids)
+
     def test_similar_titles_share_a_genre_across_kinds(self):
         self.assertTrue(shares_genre("movies", ["Ciencia ficción"], "series", ["Sci-Fi & Fantasy"]))
         self.assertFalse(shares_genre("movies", ["Comedia"], "series", ["Crimen", "Drama"]))
