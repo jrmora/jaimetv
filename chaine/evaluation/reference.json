@@ -1,5 +1,5 @@
 {
-  "description": "Valeurs de la dernière version acceptée, mesurées dans GitHub Actions (x86_64, modèle onnx/model_quint8_avx2.onnx) : exécution MLflow a2b09e84d1e44a829472d353333119c2, commit 16b05c0, 15 décembre 2026 (filtre « para niños », requêtes t09 et s13).",
+  "description": "Valeurs de la dernière version acceptée, mesurées dans GitHub Actions (x86_64, modèle onnx/model_quint8_avx2.onnx) : exécution MLflow 49e92032b8cb442aa6b9ec7e0a06277a, commit 015e295, 15 décembre 2026 (thème « racismo », requêtes t10 et s14).",
   "tolerance": 0.02,
-  "metriques": {"ndcg_10": 0.7045, "precision_10": 0.624, "mrr": 0.91, "comprehension": 1.0, "respect_filtres": 1.0}
+  "metriques": {"ndcg_10": 0.7082, "precision_10": 0.6269, "mrr": 0.9134, "comprehension": 1.0, "respect_filtres": 1.0}
 }

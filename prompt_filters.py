@@ -60,6 +60,14 @@ THEMES = {
     N_("superhéroes"): (("superheroe", "superheroes", "superheroina", "superheroinas"),
                         re.compile(r"superhero"), re.compile(r"\bsuperheroe|\bsuperheroina")),
     N_("dinosaurios"): (("dinosaurio", "dinosaurios"), re.compile(r"dinosaur"), re.compile(r"\bdinosaurio")),
+    # Racism, segregation and civil rights; "interracial" relationships or "racial harmony" are not the topic.
+    N_("racismo"): (("racismo", "racista", "racistas", "racial", "raciales", "segregacion", "segregacion racial",
+                     "discriminacion racial", "derechos civiles", "ku klux klan", "jim crow", "apartheid"),
+                    re.compile(r"\bracism|\bracist|racial (?:segregation|discrimination|prejudice|inequality|profiling|"
+                               r"issues|tension|injustice|violence|hatred)|civil rights|jim crow|ku klux|"
+                               r"black lives matter|apartheid|segregation"),
+                    re.compile(r"\bracis|\bsegregaci|\bderechos civiles\b|\bdiscriminacion racial\b|\bku klux\b|"
+                               r"\bjim crow\b|\bapartheid\b")),
 }
 # "Para niños": TMDB gives no age rating, so a title is suitable for children when it has a children's genre,
 # or is a nature or animal documentary, and has no adult genre or adult TMDB keyword (English).
