@@ -126,8 +126,8 @@ comme une contrainte ; ces mots servaient au tri par ressemblance, et le modèle
    21 candidats jugés, 10 pertinents. `t07` (« Películas de navidad para niños ») rejugée :
    12 de ses 13 titres pertinents passent le filtre.
 3. **Mesure** (poste, ARM) : `t09` NDCG@10 0,927 ; NDCG@10 global 0,709 → 0,717 ; compréhension
-   et respect des filtres 1,000. La barrière de la PR vérifie la même chose sur x86, puis la
-   référence est mise à jour avec ces valeurs.
+   et respect des filtres 1,000. Dans la PR #10 (x86) : NDCG@10 0,692 → 0,705,
+   précision@10 0,617 → 0,624, MRR 0,875 → 0,910 ; la référence est mise à jour avec ces valeurs.
 4. **Suivi** (⑦) : le journal enregistre le filtre (`kids`) et Evidently suit la part des
    requêtes « pour enfants ».
 
