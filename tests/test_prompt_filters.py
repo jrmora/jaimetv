@@ -100,6 +100,14 @@ class PromptFiltersTests(unittest.TestCase):
             self.assertTrue(self.parse(prompt).kids, prompt)
         self.assertFalse(self.parse("Una película sobre niños perdidos").kids)
 
+    def test_racism_is_a_topic_but_interracial_relationships_are_not(self):
+        result = self.parse("Relacionados con la segregacion racial en estados unidos")
+        self.assertEqual(result.themes, ["racismo"])
+        self.assertTrue(result.matches("movies", ["Drama"], keywords=["racial segregation"]))
+        self.assertTrue(result.matches("movies", ["Drama"], text="la lucha por los derechos civiles en alabama"))
+        self.assertFalse(result.matches("movies", ["Romance"], keywords=["interracial marriage"]))
+        self.assertEqual(self.parse("una película de carreras de caballos").themes, [])
+
     def test_similar_titles_share_a_genre_across_kinds(self):
         self.assertTrue(shares_genre("movies", ["Ciencia ficción"], "series", ["Sci-Fi & Fantasy"]))
         self.assertFalse(shares_genre("movies", ["Comedia"], "series", ["Crimen", "Drama"]))

@@ -37,11 +37,11 @@ validé (①).
 | MRR | Moyenne de 1 / rang du premier titre pertinent | L'utilisateur trouve-t-il vite une bonne suggestion ? |
 | Rappel@20 | Part des titres pertinents retrouvés dans les 20 premiers | Suivi seulement (pas de seuil) |
 | Couverture jugée@10 | Part des 10 premiers titres présentés à l'expert | Un titre non jugé compte comme non pertinent : si la couverture baisse, il faut compléter les jugements |
-| Compréhension | Part des 13 requêtes structurées dont les filtres déduits (type, genres, années, durée, plateformes…) sont exactement ceux attendus | Le recommandeur ne vaut rien s'il comprend mal la demande |
+| Compréhension | Part des 14 requêtes structurées dont les filtres déduits (type, genres, années, durée, plateformes…) sont exactement ceux attendus | Le recommandeur ne vaut rien s'il comprend mal la demande |
 | Respect des filtres | Part des résultats des requêtes structurées qui respectent leurs filtres | Aucune suggestion hors des critères demandés |
 | Latence (moyenne, p95), mémoire maximale, durée du calcul des vecteurs | Mesurées pendant l'évaluation | Contrainte de la VM de 1 Gio |
 
-Les 25 requêtes sémantiques sont aussi classées par BM25, une recherche par mots-clés
+Les 26 requêtes sémantiques sont aussi classées par BM25, une recherche par mots-clés
 sur les mêmes titres et avec les mêmes filtres : c'est la référence minimale (*baseline*)
 que le modèle doit dépasser.
 
@@ -130,6 +130,16 @@ comme une contrainte ; ces mots servaient au tri par ressemblance, et le modèle
    précision@10 0,617 → 0,624, MRR 0,875 → 0,910 ; la référence est mise à jour avec ces valeurs.
 4. **Suivi** (⑦) : le journal enregistre le filtre (`kids`) et Evidently suit la part des
    requêtes « pour enfants ».
+
+Le même soir, « Relacionados con la segregacion racial en estados unidos » proposait des
+westerns et de la science-fiction, sans Green Book. Même cause et même boucle : thème
+« racismo » (mots-clés TMDB *racism*, *racial segregation*, *civil rights*… ou synopsis),
+requêtes `t10` et `s14`, 23 candidats jugés dont 12 pertinents. Sur `t10` (poste) : NDCG@10
+0,567 → 0,931, précision@10 0,5 → 0,9 ; les autres requêtes ne bougent pas. Deux essais non
+retenus parce que la mesure ne les justifiait pas : un bonus de classement pour les titres
+étiquetés par TMDB (aucune métrique ne change) ; et `t10` garde la requête telle qu'elle a été
+tapée, sans accents, car les accents changent le classement (Green Book 7ᵉ avec
+« segregación… Estados Unidos », 19ᵉ sans) : piste d'amélioration mesurable.
 
 C'est la boucle complète de la chaîne : la production révèle un défaut, le défaut devient un
 cas d'évaluation versionné, la correction est mesurée avant d'être déployée.

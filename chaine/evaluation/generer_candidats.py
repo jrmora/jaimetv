@@ -100,10 +100,10 @@ def main(arguments=None):
                 sources["tmdb"] = [catalogue.positions[(reference["kind"], identifiant)] for identifiant in identifiants
                                    if (reference["kind"], identifiant) in catalogue.positions
                                    and masque[catalogue.positions[(reference["kind"], identifiant)]]]
-        elif filtres.kids:
-            # Source indépendante du filtre « para niños » : BM25 sur la requête entière, sans ce filtre,
-            # pour que l'expert voie aussi les titres que le filtre écarterait.
-            large = filtres_de_base(catalogue, dataclasses.replace(filtres, kids=False))
+        elif filtres.kids or filtres.themes:
+            # Source indépendante des filtres de thème et « para niños » : BM25 sur la requête entière, sans
+            # ces filtres, pour que l'expert voie aussi les titres qu'ils écarteraient.
+            large = filtres_de_base(catalogue, dataclasses.replace(filtres, kids=False, themes=[]))
             sources["mots_cles"] = meilleurs(recherche.scores(requete["requete"]), large, 12)
         else:
             sources["mots_cles"] = meilleurs(recherche.scores(filtres.query or requete["requete"]), masque, 12)
