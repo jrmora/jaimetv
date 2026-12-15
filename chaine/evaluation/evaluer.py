@@ -163,15 +163,10 @@ def evaluer(journal=print):
         structurees.append({**requete, "ecarts": ecarts, "resultats": len(respectes),
                             "respect": sum(respectes) / len(respectes) if respectes else 1.0})
 
-    lignes_modele = [ligne["modele"] for ligne in semantiques]
-    lignes_mots_cles = [ligne["mots_cles"] for ligne in semantiques]
     resultats = {
-        "modele": {cle: moyenne(lignes_modele, cle) for cle in lignes_modele[0]},
-        "mots_cles": {cle: moyenne(lignes_mots_cles, cle) for cle in lignes_mots_cles[0]},
+        **agreger(semantiques, structurees),
         "categories": {categorie: moyenne([l["modele"] for l in semantiques if l["categorie"] == categorie], "ndcg_10")
                        for categorie in sorted({l["categorie"] for l in semantiques})},
-        "structurees": {"comprehension": sum(not l["ecarts"] for l in structurees) / len(structurees),
-                        "respect_filtres": float(np.mean([l["respect"] for l in structurees]))},
         "performance": {"latence_moyenne_ms": float(np.mean(latences)),
                         "latence_p95_ms": metriques.centile(latences, 95),
                         "duree_vecteurs_s": duree_vecteurs, "memoire_max_mio": memoire_maximale_mio()},
@@ -187,6 +182,34 @@ def evaluer(journal=print):
     return resultats, contexte, {"semantiques": semantiques, "structurees": structurees}
 
 
+def agreger(semantiques, structurees):
+    """Moyennes du modèle et de BM25 (requêtes sémantiques) et compréhension (requêtes structurées)."""
+    lignes_modele = [ligne["modele"] for ligne in semantiques]
+    lignes_mots_cles = [ligne["mots_cles"] for ligne in semantiques]
+    return {
+        "modele": {cle: moyenne(lignes_modele, cle) for cle in lignes_modele[0]},
+        "mots_cles": {cle: moyenne(lignes_mots_cles, cle) for cle in lignes_mots_cles[0]},
+        "structurees": {"comprehension": sum(not l["ecarts"] for l in structurees) / len(structurees),
+                        "respect_filtres": float(np.mean([l["respect"] for l in structurees]))},
+    }
+
+
+def comparables(details, reference):
+    """Moyennes sur les seules requêtes de la référence, et identifiants des nouvelles requêtes.
+
+    Ajouter une requête difficile au jeu d'évaluation fait baisser la moyenne sans que le modèle
+    ait régressé : la barrière compare donc des moyennes sur le même ensemble de requêtes. Les
+    nouvelles requêtes comptent dès que la référence est mise à jour avec elles."""
+    connues = reference.get("requetes")
+    if connues is None:
+        return agreger(details["semantiques"], details["structurees"]), []
+    semantiques = [l for l in details["semantiques"] if l["id"] in connues["semantiques"]]
+    structurees = [l for l in details["structurees"] if l["id"] in connues["structurees"]]
+    nouvelles = [l["id"] for l in details["semantiques"] + details["structurees"]
+                 if l["id"] not in connues["semantiques"] + connues["structurees"]]
+    return agreger(semantiques, structurees), nouvelles
+
+
 def appliquer_barriere(resultats, reference):
     """Contrôles de la barrière de qualité : (nom, valeur, seuil, réussi)."""
     valeurs = {**resultats["modele"], **resultats["structurees"]}
@@ -197,7 +220,8 @@ def appliquer_barriere(resultats, reference):
     return controles
 
 
-def rediger_rapport(resultats, contexte, details, controles, reference, identifiant_mlflow, commit, branche):
+def rediger_rapport(resultats, contexte, details, controles, reference, identifiant_mlflow, commit, branche,
+                    nouvelles=()):
     modele, bm25 = resultats["modele"], resultats["mots_cles"]
     reussite = all(controle[3] for controle in controles)
     lignes = [
@@ -229,6 +253,8 @@ def rediger_rapport(resultats, contexte, details, controles, reference, identifi
         "",
         f"### Barrière de qualité (tolérance {reference['tolerance']})",
         "",
+        *([f"Calculée sur les requêtes de la référence ; nouvelles requêtes, non comptées tant que la référence "
+           f"n'est pas mise à jour : {', '.join(f'`{i}`' for i in nouvelles)}.", ""] if nouvelles else []),
         "| Contrôle | Valeur | Seuil | Statut |",
         "|---|---|---|---|",
         *[f"| {nom} | {valeur:.3f} | {seuil:.3f} | {'✅' if ok else '❌'} |" for nom, valeur, seuil, ok in controles],
@@ -281,11 +307,14 @@ def main(arguments=None):
     reference = json.loads(REFERENCE.read_text(encoding="utf-8"))
     resultats, contexte, details = evaluer()
     commit, branche = version_du_code()
-    controles = appliquer_barriere(resultats, reference)
-    rapport, reussite = rediger_rapport(resultats, contexte, details, controles, reference, "—", commit, branche)
+    communs, nouvelles = comparables(details, reference)
+    controles = appliquer_barriere(communs, reference)
+    rapport, reussite = rediger_rapport(resultats, contexte, details, controles, reference, "—", commit, branche,
+                                        nouvelles)
     if not options.sans_mlflow:
         identifiant = journaliser(options.suivi, resultats, contexte, details, rapport, reussite, commit, branche)
-        rapport, _ = rediger_rapport(resultats, contexte, details, controles, reference, identifiant, commit, branche)
+        rapport, _ = rediger_rapport(resultats, contexte, details, controles, reference, identifiant, commit, branche,
+                                     nouvelles)
     print(rapport)
     if options.rapport:
         options.rapport.write_text(rapport, encoding="utf-8")

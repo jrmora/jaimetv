@@ -81,6 +81,11 @@ l'historique Git. Les valeurs viennent toujours d'une exécution de GitHub Actio
 jamais du poste (ARM) : le modèle quantifié n'est pas le même fichier sur les deux
 architectures et les résultats diffèrent légèrement.
 
+Les moyennes sont comparées **sur les mêmes requêtes** : `reference.json` liste les requêtes
+sur lesquelles la référence a été mesurée, et la barrière ne calcule ses moyennes que sur
+celles-ci. Les requêtes ajoutées depuis sont évaluées, journalisées dans MLflow et signalées
+dans le rapport, mais ne comptent qu'une fois la référence mise à jour avec elles.
+
 ## Comment l'exécuter
 
 Automatiquement : tâche *Évaluation du modèle* du workflow *Intégration continue*, après
@@ -158,6 +163,14 @@ C'est la boucle complète de la chaîne : la production révèle un défaut, le 
 cas d'évaluation versionné, la correction est mesurée avant d'être déployée.
 
 ## Difficultés rencontrées et solutions
+
+- **La barrière punissait l'ajout d'une requête difficile** (PR #12, 15 décembre 2026) : la
+  nouvelle requête `d09` (premier titre pertinent en 3ᵉ position) faisait passer le MRR moyen
+  de 0,913 à 0,892, sous le seuil de 0,893, alors que les 26 requêtes existantes donnaient
+  exactement les mêmes valeurs. Mieux tester était traité comme une régression. Solution : la
+  barrière compare des moyennes sur l'ensemble de requêtes de la référence (voir *Barrière de
+  qualité*). Les deux ajouts précédents étaient passés par chance : les nouvelles requêtes
+  étaient faciles et relevaient la moyenne.
 
 - **Annoter quelques requêtes sans perdre les autres** : la page d'annotation réécrivait
   `jugements.json` avec ses seules requêtes. `generer_candidats --requetes t07,t09` produit une
