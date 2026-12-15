@@ -155,7 +155,7 @@ flowchart TB
 |---|---|---|
 | 0 | Documentation, Dockerfile, mesure de la mémoire de Docker sur Oracle | Terminée : Docker tient dans la VM |
 | 1 | ②③ Protection de `main`, workflow de tests à chaque *push* | Terminée |
-| 2 | ① Jeu d'évaluation validé (24 requêtes, 314 titres pertinents ; 26 requêtes et 336 titres pertinents depuis le 14 décembre), extrait du catalogue, *remote* DVC ; journalisation des requêtes en production | Terminée |
+| 2 | ① Jeu d'évaluation validé (24 requêtes, 314 titres pertinents ; 27 requêtes et 343 titres pertinents depuis le 15 décembre), extrait du catalogue, *remote* DVC ; journalisation des requêtes en production | Terminée |
 | 3 | ④ Script d'évaluation, MLflow, référence, barrière de qualité, rapport CML | Terminée |
 | 4 | Build + ⑤ Docker Dev : image dans GHCR, conteneur éphémère, tests de fumée | Terminée |
 | 5 | ⑥ Docker Prod : déploiement sur Oracle avec approbation manuelle, vérification de santé, retour arrière | En cours |

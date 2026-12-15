@@ -60,6 +60,10 @@ THEMES = {
     N_("superhéroes"): (("superheroe", "superheroes", "superheroina", "superheroinas"),
                         re.compile(r"superhero"), re.compile(r"\bsuperheroe|\bsuperheroina")),
     N_("dinosaurios"): (("dinosaurio", "dinosaurios"), re.compile(r"dinosaur"), re.compile(r"\bdinosaurio")),
+    N_("hechos reales"): (("hechos reales", "historia real", "historias reales", "basada en una historia real",
+                           "biografia", "biografias", "biografica", "biograficas", "biografico", "biograficos", "biopic"),
+                          re.compile(r"based on (?:a )?true stor|based on real|\bbiography\b|\bbiopic\b|historical figure"),
+                          re.compile(r"\bhechos reales\b|\bhistoria real\b|\bbiografi")),
     # Racism, segregation and civil rights; "interracial" relationships or "racial harmony" are not the topic.
     N_("racismo"): (("racismo", "racista", "racistas", "racial", "raciales", "segregacion", "segregacion racial",
                      "discriminacion racial", "derechos civiles", "ku klux klan", "jim crow", "apartheid"),
@@ -113,6 +117,8 @@ class PromptFilters:
     reference: str | None = None
     unseen: bool = False
     kids: bool = False
+    # The years describe when the story takes place ("ambientada en los 60"), not the release date.
+    setting: bool = False
     query: str = ""
     free_text: bool = False
     notes: list = field(default_factory=list)
@@ -137,8 +143,11 @@ class PromptFilters:
         if self.providers and not {platform_name(name) for name in providers} & set(self.providers):
             return False
         if self.year_min is not None or self.year_max is not None:
-            if year is None or (self.year_min is not None and year < self.year_min) or (
-                    self.year_max is not None and year > self.year_max):
+            low = self.year_min if self.year_min is not None else -10_000
+            high = self.year_max if self.year_max is not None else 10_000
+            released = year is not None and low <= year <= high
+            # A film released in the period takes place in it too; otherwise TMDB's era keywords tell.
+            if not released and not (self.setting and any(start <= high and end >= low for start, end in eras(keywords))):
                 return False
         if kind == "movies" and (self.runtime_min is not None or self.runtime_max is not None):
             if not runtime or (self.runtime_min is not None and runtime < self.runtime_min) or (
@@ -159,7 +168,16 @@ class PromptFilters:
             parts.append(_("Tema: {themes}", themes=", ".join(_(theme) for theme in self.themes)))
         if self.providers or self.unknown_providers:
             parts.append(_("Plataforma: {platforms}", platforms=", ".join(self.providers + self.unknown_providers)))
-        if self.year_min is not None or self.year_max is not None:
+        if (self.year_min is not None or self.year_max is not None) and self.setting:
+            if self.year_min == self.year_max:
+                parts.append(_("Época: {year}", year=self.year_min))
+            elif self.year_max is None:
+                parts.append(_("Época: {year} o posterior", year=self.year_min))
+            elif self.year_min is None:
+                parts.append(_("Época: {year} o anterior", year=self.year_max))
+            else:
+                parts.append(_("Época: {start}–{end}", start=self.year_min, end=self.year_max))
+        elif self.year_min is not None or self.year_max is not None:
             if self.year_min == self.year_max:
                 parts.append(_("Año: {year}", year=self.year_min))
             elif self.year_max is None:
@@ -200,6 +218,21 @@ def has_theme(theme, keywords, text):
     __, keyword_pattern, text_pattern = THEMES[theme]
     return bool(text_pattern.search(text)) or any(
         keyword_pattern.search(word.casefold()) for word in keywords if isinstance(word, str))
+
+
+ERA = re.compile(r"^(1[0-9]{2}0)s$|^(\d{1,2})(?:st|nd|rd|th) century$")
+
+
+def eras(keywords):
+    """Periods a title takes place in, from TMDB keywords such as "1960s" or "19th century"."""
+    found = []
+    for word in keywords:
+        match = ERA.match(word.casefold()) if isinstance(word, str) else None
+        if match and match[1]:
+            found.append((int(match[1]), int(match[1]) + 9))
+        elif match:
+            found.append(((int(match[2]) - 1) * 100, int(match[2]) * 100 - 1))
+    return found
 
 
 def suitable_for_kids(names, keywords=()):
@@ -353,6 +386,7 @@ def parse_prompt(prompt, platforms=()):
         (r"\b" + RELEASED + r"(?:del?|en)(?:\s+el)?(?:\s+ano)?\s+" + YEAR + r"\b",
          lambda m: (int(m[1]), int(m[1])) if int(m[1]) <= date.today().year + 1 else None),
     )
+    setting_lead = r"\b(?:ambientad[ao]s?|situad[ao]s?|que (?:transcurr|ocurr|suced)\w*)(?:\s+(?:en|a))?\s*$"
     for pattern, bounds in year_patterns:
         for match in matches(pattern):
             values = bounds(match)
@@ -361,12 +395,21 @@ def parse_prompt(prompt, platforms=()):
             low, high = values
             result.year_min = low if low is not None else result.year_min
             result.year_max = high if high is not None else result.year_max
+            lead = re.search(setting_lead, "".join(work)[:match.start()])
+            if lead:
+                result.setting = True
+                consume(lead)
             consume(match)
 
     terms = {fold(term)[0]: concept for concept, (words, __, ___) in GENRES.items() for term in words}
     alternatives = "|".join(re.escape(term) for term in sorted(terms, key=len, reverse=True))
     for match in matches(r"\b(?:sin|nada de|excepto|que no sea(?:n)?(?:\s+de)?|no(?:\s+(?:muy|demasiado|tan))?)\s+"
                          r"(?:de\s+)?(" + alternatives + r")\b"):
+        if terms[match[1]] not in result.excluded_genres:
+            result.excluded_genres.append(terms[match[1]])
+        consume(match)
+    # "Ni" always negates: "sin terror ni drama", "que no sean documentales ni (películas) bélicas".
+    for match in matches(r"\bni\s+(?:de\s+)?(" + alternatives + r")\b"):
         if terms[match[1]] not in result.excluded_genres:
             result.excluded_genres.append(terms[match[1]])
         consume(match)

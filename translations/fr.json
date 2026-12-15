@@ -580,5 +580,10 @@
   "Úsalo si ningún candidato es correcto. Sustituye la asociación TMDB, sin cambiar los datos del proveedor.": "Utilisez-le si aucun candidat n'est correct. Remplace l'association TMDB, sans modifier les données du fournisseur.",
   "última modificación": "dernière modification",
   "Para niños": "Pour enfants",
-  "racismo": "racisme"
+  "racismo": "racisme",
+  "hechos reales": "faits réels",
+  "Época: {year}": "Époque : {year}",
+  "Época: {year} o posterior": "Époque : {year} ou après",
+  "Época: {year} o anterior": "Époque : {year} ou avant",
+  "Época: {start}–{end}": "Époque : {start}–{end}"
 }

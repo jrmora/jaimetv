@@ -25,7 +25,7 @@ def filtres_comme_journal(filtres):
         "themes": filtres.themes, "providers": filtres.providers, "unknown_providers": filtres.unknown_providers,
         "year_min": filtres.year_min, "year_max": filtres.year_max, "runtime_min": filtres.runtime_min,
         "runtime_max": filtres.runtime_max, "reference": filtres.reference, "unseen": filtres.unseen,
-        "kids": filtres.kids, "free_text": filtres.free_text,
+        "kids": filtres.kids, "setting": filtres.setting, "free_text": filtres.free_text,
     }
 
 

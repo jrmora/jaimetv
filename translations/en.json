@@ -580,5 +580,10 @@
   "Úsalo si ningún candidato es correcto. Sustituye la asociación TMDB, sin cambiar los datos del proveedor.": "Use it if no candidate is correct. It replaces the TMDB match without changing the provider data.",
   "última modificación": "last modified",
   "Para niños": "For kids",
-  "racismo": "racism"
+  "racismo": "racism",
+  "hechos reales": "true stories",
+  "Época: {year}": "Period: {year}",
+  "Época: {year} o posterior": "Period: {year} or later",
+  "Época: {year} o anterior": "Period: {year} or earlier",
+  "Época: {start}–{end}": "Period: {start}–{end}"
 }
