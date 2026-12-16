@@ -1,7 +1,7 @@
 # ⑦ Evidently — suivi de la dérive en production
 
 > Cours : présentation « Surveillance de modèles en production » (cours 11). Étapes de la
-> chaîne : 2 (journalisation) et 6. Statut : en cours (première exécution à faire).
+> chaîne : 2 (journalisation) et 6. Statut : terminée.
 
 ## Rôle dans la chaîne
 
@@ -123,6 +123,11 @@ variables `PROD_HOTE` et `PROD_SSH_HOTES_CONNUS`, et *Pages* → source *GitHub 
   l'application : export, rapport, aucune requête brute dans le site publié. Résultat :
   36 % des colonnes en dérive (longueur, mots, intention, types), donc pas de dérive. Avec
   15 recherches par titre très courtes : 64 %, dérive détectée et alerte.
+- En production : premier rapport le 12 décembre 2026 (4 requêtes, « données
+  insuffisantes ») ; rapport quotidien depuis. Le 16 décembre : 14 requêtes, 42 % des colonnes
+  en dérive (longueur, mots, genres, intention, période), donc pas de dérive ; latence médiane
+  5,1 s et p95 24,5 s, alors que la même image répond en quelques dizaines de ms dans GitHub
+  Actions.
 - Commandes refusées par le script d'export : `bash -i`, `exporter 9999`, `exporter 30; id`.
 
 ## Difficultés rencontrées et solutions

@@ -158,8 +158,8 @@ flowchart TB
 | 2 | ① Jeu d'évaluation validé (24 requêtes, 314 titres pertinents ; 27 requêtes et 343 titres pertinents depuis le 15 décembre), extrait du catalogue, *remote* DVC ; journalisation des requêtes en production | Terminée |
 | 3 | ④ Script d'évaluation, MLflow, référence, barrière de qualité, rapport CML | Terminée |
 | 4 | Build + ⑤ Docker Dev : image dans GHCR, conteneur éphémère, tests de fumée | Terminée |
-| 5 | ⑥ Docker Prod : déploiement sur Oracle avec approbation manuelle, vérification de santé, retour arrière | En cours |
-| 6 | ⑦ Evidently : rapport de dérive planifié, publication sur GitHub Pages | En cours |
+| 5 | ⑥ Docker Prod : déploiement sur Oracle avec approbation manuelle, vérification de santé, retour arrière | Terminée |
+| 6 | ⑦ Evidently : rapport de dérive planifié, publication sur GitHub Pages | Terminée |
 | 7 | Scénario de démonstration et présentation | À faire |
 
 Échéances : présentation de la chaîne CI/CD le 15 janvier 2027 ; présentation finale
