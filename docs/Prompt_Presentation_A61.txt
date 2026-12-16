@@ -1,0 +1,30 @@
+Crée une présentation PowerPoint en français pour une présentation de mi-session
+du cours 420-A61-BB, à partir du document Markdown fourni.
+
+Consignes :
+- Génère exactement 13 diapositives en suivant les sections « Diapositive 1 »
+  à « Diapositive 13 » et leur ordre. La présentation dure 15 minutes,
+  démonstration comprise. Respecte les temps indiqués.
+- Reproduis fidèlement les faits, les chiffres et les limites du document.
+  N'invente ni résultat, ni compétence, ni preuve, ni fonctionnalité.
+- La page de garde doit comporter le cours, le travail, Jaime Mora et Paul
+  Cadroas, la date du 15 janvier 2027 et la mention que l'équipe n'a pas de
+  numéro de groupe communiqué. N'invente pas de numéro.
+- Utilise les sections « À afficher » comme contenu des diapositives et les
+  sections « Notes orales » comme notes du présentateur, pas comme paragraphes
+  surchargés à l'écran.
+- Diapositive 3 : crée un schéma lisible montrant GitHub, GitHub Actions, DVC,
+  MLflow, Docker Dev, Docker Prod et Evidently, sans inventer de connexions.
+- Diapositive 10 : présente les difficultés et solutions en tableau lisible.
+- Diapositive 11 : prévois une transition vers la démonstration en direct de
+  trois minutes. N'affirme pas qu'une nouvelle exécution sera lancée.
+- La démonstration détaillée, les questions possibles et les sources sont des
+  documents de préparation : ne les transforme pas en diapositives supplémentaires.
+- Style professionnel et pédagogique, sobre, lisible de loin, avec peu de texte,
+  contraste élevé et mise en page cohérente. N'utilise pas d'images, logos ou
+  graphiques qui suggèrent des résultats non démontrés.
+- Conserve les liens vers le dépôt et les exécutions dans les notes ou sources.
+  Indique que les données du rapport de suivi sont celles du 14 décembre 2026 et
+  peuvent changer ; cinq requêtes ne permettent pas de conclure sur la dérive.
+
+Voici le document Markdown à utiliser :

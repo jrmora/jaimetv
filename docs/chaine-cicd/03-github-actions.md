@@ -1,6 +1,6 @@
 # ③ GitHub Actions — intégration continue et build
 
-> Cours : cahier04 (cours 04). Étapes de la chaîne : 1, 3, 4, 5 et 6. Statut : étapes 1, 3 et 4 terminées, étapes 5 et 6 en cours.
+> Cours : cahier04 (cours 04). Étapes de la chaîne : 1, 3, 4, 5 et 6. Statut : étapes 1, 3, 4, 5 et 6 terminées.
 
 ## Rôle dans la chaîne
 

@@ -1,6 +1,6 @@
 # ⑥ Docker Prod — déploiement sur la VM Oracle
 
-> Cours : cahier03 (cours 05). Étapes de la chaîne : 0 (mesure) et 5. Statut : en cours (premier déploiement à faire).
+> Cours : cahier03 (cours 05). Étapes de la chaîne : 0 (mesure) et 5. Statut : terminée.
 
 ## Rôle dans la chaîne
 
@@ -146,6 +146,11 @@ Retour arrière vers une version publiée : *Actions* → *Déploiement en produ
   (deux correctes, une qui plante) : systemd → V1 → V2 réussis (≈ 19 s d'interruption) ;
   V2 → V3 refusée en 3 s et V2 rétablie ; V2 → V2 sans bascule ; commandes SSH
   `bash -i`, `secours` et `deployer 1234; rm -rf /` refusées ; `secours` relance systemd.
+
+- En production : premier déploiement le 8 décembre 2026 (`f2a88ff`, 39 s d'interruption,
+  catalogue de 59 Mo sauvegardé), puis `d596db5`, `9b66003`, `e169c45`, `60e3077`, chacun après
+  approbation. Le retour arrière automatique n'a pas eu à servir en production ; il a été
+  essayé sur le poste.
 
 ## Difficultés rencontrées et solutions
 
