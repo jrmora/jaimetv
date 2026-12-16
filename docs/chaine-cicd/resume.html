@@ -1,0 +1,157 @@
+<!DOCTYPE html>
+<html style="--vscode-font-family: -apple-system, BlinkMacSystemFont, sans-serif; --vscode-font-size: 13px; --vscode-descriptionForeground: #8c8c8c; --vscode-focusBorder: rgba(57, 148, 188, 0.7); --vscode-textLink-foreground: #48a0c7; --vscode-editor-background: #121314; --vscode-editor-foreground: #bbbebf; --vscode-editorWidget-background: #202122; --vscode-widget-border: #2a2b2c; --vscode-charts-orange: #cd861a; --vscode-charts-green: #86cf86; --vscode-cornerRadius-medium: 6px;">
+<head>
+	<meta charset="UTF-8">
+	<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'none'; style-src 'unsafe-inline'; img-src data:; connect-src 'none'; frame-src 'none'; object-src 'none'; base-uri 'none'; form-action 'none';">
+	<meta name="viewport" content="width=device-width, initial-scale=1.0">
+	<title>HTML Preview</title>
+	<style>
+		body { display: flow-root; box-sizing: border-box; margin: 0; padding: 12px; overflow-wrap: anywhere; color: var(--vscode-editor-foreground, CanvasText); background: var(--vscode-editor-background, Canvas); font-family: var(--vscode-font-family, system-ui); font-size: var(--vscode-font-size, 13px);  }
+		img, svg { max-width: 100%; }
+		a[href] { color: var(--vscode-textLink-foreground, LinkText); }
+		:focus-visible { outline: 1px solid var(--vscode-focusBorder, Highlight); outline-offset: 2px; }
+	</style>
+</head>
+<body class="vscode-dark"><style>
+  .muted { color: var(--vscode-descriptionForeground, GrayText); }
+  .panel { background: var(--vscode-editorWidget-background, Canvas); border: 1px solid var(--vscode-widget-border, currentColor); border-radius: var(--vscode-cornerRadius-medium, 6px); padding: 12px 14px; margin: 10px 0; }
+  .grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 10px; }
+  .kpis { display: grid; grid-template-columns: repeat(auto-fit, minmax(140px, 1fr)); gap: 10px; }
+  .kpis b { display: block; font-size: 1.5em; }
+  table { border-collapse: collapse; width: 100%; }
+  th, td { text-align: left; padding: 6px 8px; border-bottom: 1px solid var(--vscode-widget-border, currentColor); vertical-align: top; }
+  .wrap { overflow-x: auto; }
+  .ok { color: var(--vscode-charts-green, currentColor); font-weight: 600; }
+  .todo { color: var(--vscode-charts-orange, currentColor); font-weight: 600; }
+  svg text { fill: currentColor; font-family: inherit; }
+  h3 { margin-bottom: 4px; }
+  code { white-space: nowrap; }
+</style>
+
+<h1>La chaîne CI/CD de PickFilm, expliquée simplement</h1>
+<p class="muted">Cours 420-A61 · état au 12 décembre 2026 · présentation le 15 janvier 2027</p>
+<nav aria-label="Sommaire"><a href="#idee">L'idée</a> · <a href="#parcours">Le parcours d'un changement</a> · <a href="#composantes">Les 7 composantes</a> · <a href="#evidently">Evidently</a> · <a href="#avancement">Avancement</a> · <a href="#mots">Petit lexique</a></nav>
+
+<div class="kpis panel">
+  <div><b>7 / 7</b><span class="muted">composantes en marche</span></div>
+  <div><b>9</b><span class="muted">pull requests fusionnées</span></div>
+  <div><b>3</b><span class="muted">workflows automatiques</span></div>
+  <div><b>0</b><span class="muted">commande manuelle pour déployer (un seul clic d'approbation)</span></div>
+</div>
+
+<h2 id="idee">L'idée en une phrase</h2>
+<div class="panel">
+<p><b>Avant</b> : on modifiait le code, on cliquait sur « Actualizar » et on espérait que tout marche en production.</p>
+<p><b>Maintenant</b> : chaque modification passe automatiquement par une série de contrôles (tests, qualité du modèle d'IA, essai de l'application dans un conteneur). Elle n'arrive en production que si tout est au vert <b>et</b> qu'un humain l'approuve. Ensuite, on surveille chaque jour comment l'IA est utilisée par les vrais utilisateurs.</p>
+<p class="muted">Image : une chaîne de montage d'usine avec des postes d'inspection. Une pièce défectueuse est arrêtée avant de sortir de l'usine, et on suit ensuite les retours des clients.</p>
+</div>
+
+<h2 id="parcours">Le parcours d'un changement</h2>
+<div class="wrap">
+<svg viewBox="0 0 1000 300" width="100%" style="min-width:780px" role="img" aria-label="Parcours : le développeur pousse une branche sur GitHub ; GitHub Actions lance les tests, l'évaluation du modèle avec DVC et MLflow, puis construit l'image et la teste dans Docker Dev ; après fusion et approbation, l'image est déployée en production sur la VM Oracle ; chaque jour Evidently surveille les requêtes de production">
+  <defs><marker id="f" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0,0 L10,5 L0,10 z" fill="currentColor"></path></marker></defs>
+  <g fill="none" stroke-width="2" stroke="var(--vscode-charts-green, currentColor)">
+    <rect x="10" y="30" width="150" height="80" rx="8"></rect>
+    <rect x="200" y="30" width="150" height="80" rx="8"></rect>
+    <rect x="390" y="30" width="190" height="80" rx="8"></rect>
+    <rect x="620" y="30" width="170" height="80" rx="8"></rect>
+    <rect x="830" y="30" width="160" height="80" rx="8"></rect>
+    <rect x="620" y="190" width="170" height="80" rx="8"></rect>
+    <rect x="390" y="190" width="190" height="80" rx="8"></rect>
+  </g>
+  <g stroke="currentColor" stroke-width="2" fill="none">
+    <path d="M160 70 H196" marker-end="url(#f)"></path>
+    <path d="M350 70 H386" marker-end="url(#f)"></path>
+    <path d="M580 70 H616" marker-end="url(#f)"></path>
+    <path d="M790 70 H826" marker-end="url(#f)"></path>
+    <path d="M910 110 V230 H794" marker-end="url(#f)"></path>
+    <path d="M620 230 H584" marker-end="url(#f)" stroke-dasharray="5 4"></path>
+  </g>
+  <g text-anchor="middle">
+    <text x="85" y="58">1. Je code</text><text x="85" y="78">sur une branche,</text><text x="85" y="94">puis « push »</text>
+    <text x="275" y="58">2. ② GitHub</text><text x="275" y="78">pull request ;</text><text x="275" y="94">main est protégée</text>
+    <text x="485" y="58">3. ③ Contrôles auto</text><text x="485" y="78">tests + ① DVC + ④ MLflow</text><text x="485" y="94">« le modèle est-il moins bon ? »</text>
+    <text x="705" y="58">4. ⑤ Docker Dev</text><text x="705" y="78">l'image est construite</text><text x="705" y="94">et essayée 2 minutes</text>
+    <text x="910" y="58">5. Fusion</text><text x="910" y="78">si les 5 contrôles</text><text x="910" y="94">sont au vert</text>
+    <text x="705" y="218">6. ⑥ Docker Prod</text><text x="705" y="238">clic « Approuver »,</text><text x="705" y="254">déploiement sur Oracle</text>
+    <text x="485" y="218">7. ⑦ Evidently</text><text x="485" y="238">chaque jour : les vraies</text><text x="485" y="254">requêtes ont-elles changé ?</text>
+    <text x="960" y="170">auto</text>
+  </g>
+</svg>
+</div>
+<p class="muted">Si un contrôle échoue (étapes 3 ou 4), la pull request devient rouge et le bouton de fusion est bloqué. Si le déploiement échoue (étape 6), la version précédente revient toute seule.</p>
+
+<h2 id="composantes">Les 7 composantes du tableau du cours</h2>
+<div class="grid">
+  <section class="panel"><h3>① DVC — les données versionnées</h3>
+    <p>Comme Git, mais pour les gros fichiers de données. Il garde le jeu d'évaluation (24 requêtes de test, avec 314 films jugés pertinents par un humain) et une copie figée du catalogue. Les fichiers sont dans le stockage objet Oracle ; Git ne garde qu'une « étiquette ».</p>
+    <p class="muted">Pourquoi : pour comparer deux versions du modèle, il faut toujours les mêmes questions.</p></section>
+  <section class="panel"><h3>② GitHub — le code source</h3>
+    <p>On ne pousse plus directement sur <code>main</code> : on passe par une branche et une pull request. Une règle bloque la fusion tant que les 5 contrôles ne sont pas au vert.</p>
+    <p class="muted">Pourquoi : rien n'arrive dans la version officielle sans être vérifié.</p></section>
+  <section class="panel"><h3>③ GitHub Actions — le robot</h3>
+    <p>Des machines de GitHub exécutent automatiquement nos 3 « workflows » (scénarios écrits en YAML) : intégration continue à chaque push, déploiement après fusion, suivi chaque matin.</p>
+    <p class="muted">Pourquoi : c'est le chef d'orchestre de toutes les autres pièces.</p></section>
+  <section class="panel"><h3>④ MLflow — le carnet de notes du modèle</h3>
+    <p>À chaque push, on fait passer un « examen » au modèle d'IA (les 24 requêtes de DVC) et on note le résultat (NDCG@10, précision…). MLflow garde l'historique de toutes les notes. Si la note baisse trop, c'est la <b>barrière de qualité</b> : la PR est bloquée.</p>
+    <p class="muted">Note actuelle : 0,692 (la simple recherche par mots-clés fait 0,630).</p></section>
+  <section class="panel"><h3>Build + ⑤ Docker Dev — l'essai</h3>
+    <p>On construit une « image » Docker : une boîte qui contient l'application et le modèle. On la démarre quelques minutes dans GitHub Actions avec un faux catalogue et on vérifie 8 choses (la page répond, l'IA répond vraiment…). Puis l'image est rangée dans GHCR (le registre d'images de GitHub).</p>
+    <p class="muted">Pourquoi : ce qui est testé est exactement ce qui sera déployé.</p></section>
+  <section class="panel"><h3>⑥ Docker Prod — la vraie application</h3>
+    <p>Après ton clic « Approve », GitHub se connecte à la VM Oracle et lui fait remplacer l'ancienne image par la nouvelle (≈ 40 s de coupure). Une sauvegarde du catalogue est faite avant. Si la nouvelle version ne répond pas, l'ancienne revient automatiquement.</p>
+    <p class="muted">Site : jaimetv.duckdns.org — la page /health indique la version en service.</p></section>
+  <section class="panel"><h3>⑦ Evidently — la surveillance</h3>
+    <p>Chaque matin, on compare les vraies requêtes des utilisateurs aux 36 requêtes de test. Si elles sont devenues trop différentes (« dérive »), le modèle n'a peut-être plus été évalué sur la bonne chose : une alerte (issue GitHub) est créée. Voir la section suivante.</p></section>
+</div>
+
+<h2 id="evidently">Ce qu'Evidently a produit</h2>
+<div class="panel">
+<p><b>Evidently</b> est une bibliothèque Python (pas un site web). Elle tourne quelques secondes dans GitHub Actions, puis le résultat est publié comme un petit site sur <b>GitHub Pages</b> : jrmora.github.io/jaimetv</p>
+<div class="wrap"><table>
+<thead><tr><th>Page</th><th>Qui la fabrique</th><th>Ce qu'on y lit</th></tr></thead>
+<tbody>
+<tr><td><b>index.html</b> (page d'accueil)</td><td>Notre script, à partir du résultat d'Evidently</td><td>Le verdict (« dérive » ou non) et des indicateurs simples sur l'utilisation réelle</td></tr>
+<tr><td><b>derive.html</b></td><td>Evidently lui-même</td><td>Pour chaque caractéristique des requêtes : graphique « test » contre « production » et test statistique</td></tr>
+</tbody></table></div>
+<h3>Comment ça marche, en clair</h3>
+<p>On ne compare pas le texte des requêtes (il reste privé). On les transforme d'abord en caractéristiques : longueur, nombre de mots, intention (« parecido a », description libre, recherche par titre), films ou séries, nombre de genres demandés, période, durée… Evidently vérifie si la répartition de ces caractéristiques a changé. Si au moins la moitié a changé, c'est une dérive.</p>
+<h3>Premier rapport (12 décembre)</h3>
+<div class="wrap"><table>
+<tbody>
+<tr><td>Verdict</td><td><b>Données insuffisantes</b> : seulement 4 requêtes réelles ; il en faut au moins 10 pour que le test veuille dire quelque chose</td></tr>
+<tr><td>Requêtes traitées par l'IA</td><td>100 %</td></tr>
+<tr><td>Classées par le modèle (« por parecido »)</td><td>75 %</td></tr>
+<tr><td>Requêtes sans résultat, erreurs</td><td>0 %</td></tr>
+<tr><td>Score moyen du premier titre proposé</td><td>0,79</td></tr>
+<tr><td><b>Temps de réponse</b> (médiane / 95 %)</td><td><b>5,7 s / 17,2 s</b> — alors que la même image répond en 0,04 s dans les tests. Découverte importante : la VM est très lente. C'est exactement ce que la surveillance doit faire apparaître.</td></tr>
+</tbody></table></div>
+</div>
+
+<h2 id="avancement">Avancement</h2>
+<div class="wrap"><table>
+<thead><tr><th>Étape</th><th>Contenu</th><th>Statut</th></tr></thead>
+<tbody>
+<tr><td>0</td><td>Documentation, Dockerfile, mesure : Docker tient dans la VM (1 Go de mémoire)</td><td class="ok">✔ Fait</td></tr>
+<tr><td>1</td><td>② main protégée, ③ tests automatiques à chaque push</td><td class="ok">✔ Fait</td></tr>
+<tr><td>2</td><td>① DVC, jeu d'évaluation validé, journal des requêtes en production</td><td class="ok">✔ Fait</td></tr>
+<tr><td>3</td><td>④ Évaluation du modèle, MLflow, barrière de qualité</td><td class="ok">✔ Fait</td></tr>
+<tr><td>4</td><td>Build + ⑤ Docker Dev, publication de l'image</td><td class="ok">✔ Fait</td></tr>
+<tr><td>5</td><td>⑥ Déploiement avec approbation et retour arrière (2 déploiements réussis)</td><td class="ok">✔ Fait</td></tr>
+<tr><td>6</td><td>⑦ Evidently chaque jour, publié sur GitHub Pages</td><td class="ok">✔ Fait</td></tr>
+<tr><td>7</td><td>Démonstration (une PR qui abîme le modèle est bloquée) et présentation</td><td class="todo">○ À faire</td></tr>
+</tbody></table></div>
+<p class="muted">Aussi à faire : finir la documentation des étapes 5 et 6 et accumuler des requêtes réelles avant le 15 janvier.</p>
+
+<details id="mots"><summary><b>Petit lexique</b></summary>
+<ul>
+<li><b>CI/CD</b> : intégration continue (vérifier chaque changement automatiquement) / déploiement continu (le mettre en production de façon automatisée).</li>
+<li><b>Branche, pull request (PR), fusion</b> : on travaille sur une copie (branche), on demande à l'intégrer (PR), on l'intègre (fusion dans main).</li>
+<li><b>Workflow, job, check</b> : un workflow est un scénario automatique ; il contient des jobs ; chaque job donne un check vert ou rouge dans la PR.</li>
+<li><b>Image / conteneur Docker</b> : l'image est la boîte fermée (application + modèle) ; le conteneur est la boîte en marche.</li>
+<li><b>Barrière de qualité</b> : règle « si la note du modèle baisse de plus de 0,02, on bloque ».</li>
+<li><b>Dérive (drift)</b> : les données réelles ne ressemblent plus à celles sur lesquelles on a testé le modèle.</li>
+<li><b>VM Oracle</b> : le petit serveur gratuit où tourne l'application.</li>
+</ul>
+</details></body>
+</html>
