@@ -71,7 +71,8 @@ flowchart LR
 | ⑦ | Evidently | Compare les requêtes et les résultats journalisés en production avec ceux de référence. Produit le rapport de suivi de la dérive. | [07-evidently.md](07-evidently.md) |
 
 Les choix d'architecture et leurs alternatives sont dans [decisions.md](decisions.md),
-et le scénario de démonstration dans [demo.md](demo.md).
+et le scénario de démonstration dans [demo.md](demo.md). La conversation de travail
+avec l'assistant qui a servi à construire la chaîne est dans [conversation.md](conversation.md).
 
 ## D'un push à la production
 
